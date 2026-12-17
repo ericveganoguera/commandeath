@@ -412,3 +412,30 @@ details.card summary{font-weight:800;cursor:pointer}
 /* el botón de pasar turno late para que se vea */
 #game[data-alarm] .seat.active.over .pass{animation:passbeat .55s ease-in-out infinite}
 @keyframes passbeat{50%{transform:translateX(-50%) rotate(-1.5deg) scale(1.18)}}
+
+/* ---------- Cuenta, amigos y grupos (v0.4) ---------- */
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--blood);color:var(--bone);font:700 13px/1 var(--body);vertical-align:3px;border:2px solid var(--ink)}
+.tag{display:inline-block;padding:1px 7px;margin-left:4px;border-radius:6px;background:var(--lime);color:var(--ink);border:2px solid var(--ink);font:800 11px/1.4 var(--body);text-transform:uppercase;letter-spacing:.04em;vertical-align:3px}
+.me-card .fcode{font-family:var(--disp);font-size:34px;letter-spacing:.18em;background:var(--bone);color:var(--ink);border:var(--st) solid var(--ink);border-radius:12px;display:inline-block;padding:2px 14px 0;box-shadow:var(--sh);margin-top:2px}
+.me-card p{margin:6px 0 4px}
+.fcode.sm{font-family:var(--disp);letter-spacing:.12em;color:var(--ink)}
+.code-inp{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+.frow{display:flex;align-items:center;gap:10px}
+.frow b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .avatar,.grp .avatar{border:2px solid var(--ink)}
+.card .sub{font:800 12px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-top:4px}
+.grp{display:flex;gap:10px;align-items:flex-start;padding-bottom:10px;border-bottom:2px dashed rgba(22,16,14,.2)}
+.grp small{display:block;margin-top:2px}
+.grp .mini{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.grp .mini span{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font:800 11px/1 var(--body);color:#fff;text-shadow:0 1px 0 var(--ink);border:2px solid var(--ink)}
+.acc-intro h2{font-family:var(--disp);font-size:24px;line-height:1.05;margin:2px 0 8px}
+.acc-intro p{margin:0 0 8px;line-height:1.45}
+.acc-intro ul{margin:0;padding-left:18px;line-height:1.55}
+.gbtn,.abtn{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:800;min-height:54px}
+.gbtn{background:#fff}
+.gbtn svg,.abtn svg{width:22px;height:22px;flex:none}
+.abtn{background:#000;color:#fff}
+.sync{font-size:.8rem;font-weight:700;margin:10px 2px 0}
+.sync.ok{color:var(--lime)}
+.sync.wait{color:var(--bone);opacity:.8}
+.sync.err{color:#ff8a80}

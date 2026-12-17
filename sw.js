@@ -1,6 +1,6 @@
 /* Service worker: funciona sin conexión */
-const CACHE = 'commandeath-v0.3.3';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+const CACHE = 'commandeath-v0.4.0';
+const ASSETS = ['./', 'index.html', 'styles.css', 'config.js', 'cloud.js', 'app.js', 'vendor/supabase-2.119.2.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/bowlby-one.woff2', 'fonts/figtree.woff2', 'sounds/sirena.mp3'];
 self.addEventListener('install', e => {

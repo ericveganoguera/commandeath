@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.3';
+const APP_VERSION = '0.4.0';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -375,6 +375,7 @@ function scrHome() {
       ${last && !g ? `<button class="btn big" data-a="rematch"><b>Repetir la última mesa</b><small>${esc(lastNames)}</small></button>` : ''}
       <button class="btn big" data-a="players"><b>Jugadores</b><small>${profiles.length ? pl(profiles.length, 'perfil', 'perfiles') : 'Crea un perfil por persona'}</small></button>
       <button class="btn big" data-a="stats"><b>Estadísticas</b><small>${games.length ? pl(games.length, 'partida registrada', 'partidas registradas') : 'Ranking, némesis y rachas'}</small></button>
+      ${Cloud.homeButton()}
       <button class="btn big" data-a="settings"><b>Ajustes</b><small>Vida por defecto, vibración y copias</small></button>
     </div>
     <div id="installBox">${installHTML()}</div>
@@ -433,6 +434,7 @@ function setupToCfg(s) {
   ensureSeats(s);
   return {
     life: s.life, timer: s.timer, limit: s.limit, first: s.first,
+    groupId: Cloud.groups().some(g => g.id === s.groupId) ? s.groupId : null,
     players: s.seats.slice(0, s.n).map((x, i) => {
       const pr = profiles.find(p => p.id === x.profileId);
       return { name: pr ? pr.name : (x.guest || '').trim() || `Jugador ${i + 1}`, color: x.color, profileId: pr ? pr.id : null, partner: !!x.partner };
@@ -475,6 +477,8 @@ function scrSetup() {
         <label class="tog"><input type="checkbox" id="optTimer" ${s.timer ? 'checked' : ''}><span></span></label></div>
       <div class="switch" ${s.timer ? '' : 'hidden'} id="limitRow"><div class="lbl"><b>Aviso de turno largo</b><small>Suena y parpadea en rojo al pasarse del tiempo</small></div>
         <select class="inp" id="optLimit" style="width:auto">${[[0, 'Sin límite'], [60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']].map(([v, l]) => `<option value="${v}" ${s.limit === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${Cloud.groups().length ? `<div class="switch"><div class="lbl"><b>Grupo de juego</b><small>La partida cuenta para el ranking del grupo</small></div>
+        <select class="inp" id="optGroup" style="width:auto"><option value="">Ninguno</option>${Cloud.groups().map(g => `<option value="${g.id}" ${cfg.groupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>` : ''}
       <div class="switch"><div class="lbl"><b>Quién empieza</b><small>Se anuncia al empezar la partida</small></div>
         <select class="inp" id="optFirst" style="width:auto"><option value="random">Al azar</option>${cfg.players.map((p, i) => `<option value="${i}" ${String(s.first) === String(i) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
     </div>
@@ -495,6 +499,7 @@ function scrSetup() {
   };
   $('#optTimer').onchange = e => { s.timer = e.target.checked; $('#limitRow').hidden = !s.timer; };
   $('#optLimit').onchange = e => { s.limit = +e.target.value; };
+  const og = $('#optGroup'); if (og) og.onchange = e => { s.groupId = e.target.value || null; };
   $('#optFirst').onchange = e => { s.first = e.target.value === 'random' ? 'random' : +e.target.value; };
   $('#shuffle').onclick = () => {
     const part = s.seats.slice(0, s.n);
@@ -547,8 +552,10 @@ function scrSetup() {
 }
 function seatRowHTML(x, i) {
   const taken = setup.seats.slice(0, setup.n).filter(o => o !== x && o.profileId).map(o => o.profileId);
-  const opts = profiles.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'))
-    .map(p => `<option value="${p.id}" ${p.id === x.profileId ? 'selected' : ''} ${taken.includes(p.id) ? 'disabled' : ''}>${esc(p.name)}</option>`).join('');
+  const opt = p => `<option value="${p.id}" ${p.id === x.profileId ? 'selected' : ''} ${taken.includes(p.id) ? 'disabled' : ''}>${esc(p.name)}${p.me ? ' (tú)' : ''}</option>`;
+  const avail = profiles.filter(p => !p.cloud || p.pick).sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || a.name.localeCompare(b.name, 'es'));
+  const cl = avail.filter(p => p.cloud), lo = avail.filter(p => !p.cloud);
+  const opts = cl.length ? `<optgroup label="Con cuenta">${cl.map(opt).join('')}</optgroup>${lo.length ? `<optgroup label="Jugadores de este móvil">${lo.map(opt).join('')}</optgroup>` : ''}` : lo.map(opt).join('');
   return `<div class="seat-row" data-seat="${i}">
     <div class="seat-no">${i + 1}</div>
     <button class="swatch" style="background:${fill(x.color)}" aria-label="Color"></button>
@@ -575,6 +582,7 @@ function colorPicker(cur, cb) {
 
 /* ---------- Perfiles de jugador ---------- */
 function editProfile(id, after) {
+  if (id && id.startsWith('u:')) { Cloud.personModal(id, after); return; }
   const p = id ? profiles.find(x => x.id === id) : null;
   const used = profiles.map(x => x.color);
   let color = p ? p.color : (COLORS.find(c => !used.includes(c)) || COLORS[rnd(COLORS.length)]);
@@ -618,13 +626,13 @@ function scrPlayers() {
   const st = computeStats(() => true);
   app.innerHTML = `<div class="page">
     ${topbar('Jugadores', 'home', `<button class="btn primary sm" id="addP">Añadir</button>`)}
-    ${profiles.length ? `<div class="plist">${profiles.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).map(p => {
+    ${profiles.length ? `<div class="plist">${profiles.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || (b.cloud ? 1 : 0) - (a.cloud ? 1 : 0) || a.name.localeCompare(b.name, 'es')).map(p => {
       const s = st.by[p.id];
       return `<button class="prow" data-id="${p.id}"><div class="avatar" style="background:${fill(p.color)}">${esc(initials(p.name))}</div>
-        <div class="grow"><div class="nm">${esc(p.name)}</div><small>${pl(s.played, 'partida', 'partidas')} · ${pl(s.wins, 'victoria', 'victorias')}${s.played ? ` · ${pct(s.wins, s.played)}%` : ''}</small></div><span class="edit-hint">Editar</span></button>`;
+        <div class="grow"><div class="nm">${esc(p.name)}${p.me ? ' <span class="tag">Tú</span>' : p.cloud ? ' <span class="tag">Cuenta</span>' : ''}</div><small>${pl(s.played, 'partida', 'partidas')} · ${pl(s.wins, 'victoria', 'victorias')}${s.played ? ` · ${pct(s.wins, s.played)}%` : ''}</small></div><span class="edit-hint">${p.cloud && !p.me ? 'Ver' : 'Editar'}</span></button>`;
     }).join('')}</div>`
       : `<div class="empty card">Aún no hay jugadores.<br>Crea un perfil para cada persona de tu grupo y así tendréis estadísticas individuales (sin necesidad de apuntar mazos).</div>`}
-    <p class="mut" style="font-size:.82rem;margin-top:14px">Toca un jugador para cambiarle el nombre o el color. Los invitados también pueden jugar, pero sus partidas no suman a ningún perfil.</p>
+    <p class="mut" style="font-size:.82rem;margin-top:14px">Toca un jugador para cambiarle el nombre o el color. Los invitados también pueden jugar, pero sus partidas no suman a ningún perfil.${Cloud.enabled ? ' Los amigos y grupos con cuenta se gestionan en <b>Cuenta</b>.' : ''}</p>
   </div>`;
   $('#addP').onclick = () => editProfile(null, () => scrPlayers());
   app.querySelector('.plist')?.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) editProfile(b.dataset.id, () => scrPlayers()); });
@@ -1393,10 +1401,11 @@ function endGame(winner) {
       cmdDealt: p.st.cmdDealt, cmdTaken: p.st.cmdTaken, low: p.st.low, high: p.st.high,
       turns: p.st.turns.map(x => Math.round(x / 1000)), cmd: p.cmd, tax: p.tax,
     })),
-    series: g.series, log: g.log.slice(-800),
+    series: g.series, log: g.log.slice(-800), groupId: (g.cfg && g.cfg.groupId) || null,
   };
   games.push(rec);
   saveGames();
+  Cloud.onGameSaved(rec);
   game = null; persist();
   keepAwake(false);
   lockOrientation('portrait');
@@ -1501,21 +1510,23 @@ function cmdMatrix(rec) {
 function scrGameDetail(arg) {
   const rec = games.find(g => g.id === arg.id);
   if (!rec) { go('stats', 'games'); return; }
+  if (rec.cloud && !rec.full) Cloud.loadDetail(rec);
   app.innerHTML = `<div class="page">
     ${topbar(arg.fresh ? 'Fin de la partida' : 'Partida', arg.fresh ? 'home' : 'stats-games')}
     ${summaryHTML(rec)}
+    ${Cloud.syncBadge(rec)}
     <div class="stack" style="margin-top:16px">
       ${arg.fresh ? `<button class="btn primary block" id="again">Revancha</button><button class="btn block" id="toStats">Estadísticas generales</button><button class="btn ghost block" data-back="home">Menú principal</button>`
       : `<button class="btn danger block" id="delG">Eliminar esta partida</button>`}
     </div></div>`;
   if (arg.fresh) {
     $('#again').onclick = () => {
-      const cfg = { life: rec.startLife, timer: rec.timer, limit: settings.lastSetup ? settings.lastSetup.limit : 0, first: 'random', players: rec.players.map(p => ({ name: p.name, color: p.color, profileId: p.profileId, partner: p.partner })) };
+      const cfg = { life: rec.startLife, timer: rec.timer, limit: settings.lastSetup ? settings.lastSetup.limit : 0, first: 'random', groupId: rec.groupId || null, players: rec.players.map(p => ({ name: p.name, color: p.color, profileId: profiles.some(x => x.id === p.profileId) ? p.profileId : null, partner: p.partner })) };
       startGame(cfg);
     };
     $('#toStats').onclick = () => go('stats');
   } else {
-    $('#delG').onclick = () => confirmBox('Eliminar partida', 'Se borrará de las estadísticas. No se puede deshacer.', 'Eliminar', () => { games = games.filter(g => g.id !== rec.id); saveGames(); go('stats', 'games'); });
+    $('#delG').onclick = () => Cloud.deleteGame(rec, () => go('stats', 'games')) || confirmBox('Eliminar partida', 'Se borrará de las estadísticas. No se puede deshacer.', 'Eliminar', () => { games = games.filter(g => g.id !== rec.id); saveGames(); go('stats', 'games'); });
   }
 }
 
@@ -1523,6 +1534,12 @@ function scrGameDetail(arg) {
    ESTADÍSTICAS
    ==================================================================== */
 let statsPeriod = 'all';
+let statsGroup = 'all';
+function statsFilter() {
+  const f = periodFilter(statsPeriod);
+  if (statsGroup === 'all' || !Cloud.groups().some(g => g.id === statsGroup)) return f;
+  return g => f(g) && g.groupId === statsGroup;
+}
 const PERIODS = { all: ['Todo', 0], d30: ['30 días', 30], d90: ['90 días', 90], y: ['Este año', -1] };
 function periodFilter(k) {
   const [, d] = PERIODS[k];
@@ -1571,7 +1588,7 @@ function computeStats(filter) {
   return { games: gs, by };
 }
 function scrStats(tab = 'rank') {
-  const filt = periodFilter(statsPeriod);
+  const filt = statsFilter();
   const st = computeStats(filt);
   const gs = st.games;
   const list = Object.values(st.by).filter(s => s.played > 0)
@@ -1583,6 +1600,7 @@ function scrStats(tab = 'rank') {
   app.innerHTML = `<div class="page">
     ${topbar('Estadísticas')}
     <div class="seg" id="perSeg" style="margin-bottom:12px">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="${k === statsPeriod ? 'on' : ''}" data-p="${k}">${l}</button>`).join('')}</div>
+    ${Cloud.groups().length ? `<select class="inp" id="grpSel" style="margin-bottom:12px"><option value="all">Todas las mesas</option>${Cloud.groups().map(g => `<option value="${g.id}" ${statsGroup === g.id ? 'selected' : ''}>Grupo: ${esc(g.name)}</option>`).join('')}</select>` : ''}
     <div class="kpis">
       <div class="kpi"><b>${gs.length}</b><span>Partidas</span></div>
       <div class="kpi"><b>${gs.length ? fmtDur(avgDur) : '—'}</b><span>Duración media</span></div>
@@ -1593,6 +1611,7 @@ function scrStats(tab = 'rank') {
     <div id="tabBody">${tab === 'rank' ? rankHTML(list) : gamesHTML(gs)}</div>
   </div>`;
   $('#perSeg').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; statsPeriod = b.dataset.p; scrStats(tab); };
+  const gs2 = $('#grpSel'); if (gs2) gs2.onchange = e => { statsGroup = e.target.value; scrStats(tab); };
   $('.tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { current.arg = b.dataset.t; scrStats(b.dataset.t); } };
   $('#tabBody').onclick = e => {
     const r = e.target.closest('[data-pid]'); if (r) go('player', r.dataset.pid);
@@ -1618,7 +1637,7 @@ function gamesHTML(gs) {
   }).join('')}</div>`;
 }
 function scrPlayer(id) {
-  const st = computeStats(periodFilter(statsPeriod));
+  const st = computeStats(statsFilter());
   const s = st.by[id];
   if (!s) { go('stats'); return; }
   const top = o => Object.values(o).sort((a, b) => b.n - a.n)[0];
@@ -1626,7 +1645,7 @@ function scrPlayer(id) {
   const prof = profiles.find(p => p.id === id);
   const h2h = Object.entries(s.h2h).map(([pid, h]) => ({ p: profiles.find(x => x.id === pid), ...h })).filter(x => x.p).sort((a, b) => b.games - a.games);
   app.innerHTML = `<div class="page">
-    ${topbar(esc(s.name), 'stats', `<button class="btn sm ghost" id="editMe">Editar</button>`)}
+    ${topbar(esc(s.name), 'stats', `<button class="btn sm ghost" id="editMe">${prof && prof.cloud && !prof.me ? 'Ficha' : 'Editar'}</button>`)}
     <div class="winner" style="${cv(s.color)}"><div class="avatar">${esc(initials(s.name))}</div>
       <h2>${pct(s.wins, s.played)}% de victorias</h2><p>${pl(s.wins, 'victoria', 'victorias')} en ${pl(s.played, 'partida', 'partidas')} · ${PERIODS[statsPeriod][0].toLowerCase()}</p></div>
     <div class="kpis k3">
@@ -1680,9 +1699,9 @@ function scrSettings() {
     </div>
     <div class="sec-title">Datos</div>
     <div class="card stack">
-      <p class="mut" style="margin:0;font-size:.85rem">Todo se guarda en este dispositivo (${profiles.length} jugadores, ${games.length} partidas). Haz copias de seguridad o pásalas a otro móvil.</p>
-      <button class="btn block" id="exp">⬇️ Exportar copia de seguridad</button>
-      <button class="btn block" id="imp">⬆️ Importar copia de seguridad</button>
+      <p class="mut" style="margin:0;font-size:.85rem">Todo se guarda en este dispositivo (${profiles.length} jugadores, ${games.length} partidas)${Cloud.enabled ? '; con una cuenta, las partidas con jugadores registrados se guardan además en la nube' : ''}. Haz copias de seguridad o pásalas a otro móvil.</p>
+      <button class="btn block" id="exp">Exportar copia de seguridad</button>
+      <button class="btn block" id="imp">Importar copia de seguridad</button>
       <input type="file" id="impFile" accept=".json,application/json" hidden>
       <button class="btn danger block" id="wipeStats">Borrar todas las partidas</button>
       <button class="btn danger block" id="wipeAll">Borrar todos los datos</button>
@@ -1732,6 +1751,7 @@ function scrSettings() {
   };
   $('#wipeStats').onclick = () => confirmBox('Borrar partidas', 'Se eliminarán todas las partidas y estadísticas. Los jugadores se conservan.', 'Borrar', () => { games = []; saveGames(); scrSettings(); toast('Partidas borradas'); });
   $('#wipeAll').onclick = () => confirmBox('Borrar todo', 'Se eliminarán jugadores, partidas, ajustes y la partida en curso.', 'Borrar todo', () => {
+    Cloud.signOut();
     Object.values(KEYS).forEach(k => localStorage.removeItem(k));
     profiles = []; games = []; game = null; settings = Object.assign({}, DEFAULT_SETTINGS); setup = null;
     go('home'); toast('Datos borrados');
@@ -1742,6 +1762,7 @@ function scrSettings() {
    ARRANQUE
    ==================================================================== */
 bindGameInput();
+Cloud.init();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { if (game) { commitPending(); persist(); } }
   else if (game && !$('#game').hidden) keepAwake(true);
