@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -50,6 +50,14 @@ const IC = {
   crown: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M6 37 8 13l9 10 7-14 7 14 9-10 2 24z" fill="#f2c230"/><path d="M6 37h36v5H6z" fill="#d9381e"/><circle cx="24" cy="29" r="3" fill="#2a62c9" stroke-width="2"/></svg>`,
   tower: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M11 43V15h4V8h5v7h8V8h5v7h4v28z" fill="#efe6cf"/><path d="M19 43V33a5 5 0 0 1 10 0v10" fill="${INK}"/><path d="M22 22h4" stroke-width="3" stroke-linecap="round"/></svg>`,
   flag: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M12 44V6" fill="none" stroke="#efe6cf" stroke-width="7"/><path d="M12 44V6" fill="none" stroke-width="3"/><path d="M14 8c8-4 14 4 24 0v18c-10 4-16-4-24 0z" fill="#fff"/></svg>`,
+};
+/* Fichas de contadores en el panel: dibujo + número */
+const CHIP_IC = {
+  poison: `<svg viewBox="0 0 24 24"><path d="M12 2.5C9 7.5 6 10.6 6 14.5a6 6 0 0 0 12 0c0-3.9-3-7-6-12z" fill="#7ee03a" stroke="#16100e" stroke-width="2"/><path d="M9.3 14.8a2.8 2.8 0 0 0 2.4 2.7" fill="none" stroke="#e9ffd0" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  energy: `<svg viewBox="0 0 24 24"><path d="M14 2 5 13.5h6L9.5 22 19 9.8h-6.2z" fill="#ffd21f" stroke="#16100e" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  exp: `<svg viewBox="0 0 24 24"><path d="m12 2.5 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20l1.4-6.4L2.7 9.2l6.5-.7z" fill="#8fd3ff" stroke="#16100e" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  rad: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffd21f" stroke="#16100e" stroke-width="2"/><path d="M12 12 8.2 5.4a7.6 7.6 0 0 1 7.6 0zM12 12l7.6 0a7.6 7.6 0 0 1-3.8 6.6zM12 12l-3.8 6.6A7.6 7.6 0 0 1 4.4 12z" fill="#16100e"/><circle cx="12" cy="12" r="1.9" fill="#ffd21f" stroke="#16100e" stroke-width="1.2"/></svg>`,
+  tax: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f2c230" stroke="#16100e" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#16100e" stroke-width="1.4" opacity=".55"/><path d="M8.5 14.5 9.3 9l2 2 .7-2.6.7 2.6 2-2 .8 5.5z" fill="#16100e"/></svg>`,
 };
 const raysSVG = `<svg class="rays" viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => {
   const a = (k / 14) * Math.PI * 2, d = Math.PI / 28;
@@ -816,9 +824,9 @@ function updatePanel(i) {
     const a = p.cmd[j]; if (!a) return;
     a.forEach((v, s) => { if (v > 0) chips.push(`<span class="chip ${v >= 15 ? 'warn' : ''}"><i style="${cv(q.color)}"></i>${v}${s ? '²' : ''}</span>`); });
   });
-  if (p.poison) chips.push(`<span class="chip ${p.poison >= 7 ? 'warn' : ''}">Veneno ${p.poison}</span>`);
-  if (p.tax[0] || p.tax[1]) chips.push(`<span class="chip">Imp. +${p.tax[0] * 2}${p.partner ? ' / +' + p.tax[1] * 2 : ''}</span>`);
-  ['energy', '', 'rad'].forEach(k => { if (p[k]) chips.push(`<span class="chip">${CTR[k].icon} ${p[k]}</span>`); });
+  if (p.poison) chips.push(`<span class="chip ${p.poison >= 7 ? 'warn' : ''}" title="Veneno">${CHIP_IC.poison}${p.poison}</span>`);
+  if (p.tax[0] || p.tax[1]) chips.push(`<span class="chip" title="Impuesto de comandante">${CHIP_IC.tax}+${p.tax[0] * 2}${p.partner ? ' / +' + p.tax[1] * 2 : ''}</span>`);
+  ['energy', 'exp', 'rad'].forEach(k => { if (p[k]) chips.push(`<span class="chip" title="${CTR[k].label}">${CHIP_IC[k]}${p[k]}</span>`); });
   $('.chips', seat).innerHTML = chips.join('');
   $('.badges', seat).innerHTML = (game.monarch === i ? IC.crown : '') + (game.initiative === i ? IC.tower : '');
   seat.classList.toggle('isdead', p.dead);
@@ -854,9 +862,20 @@ function openOv(i, type, data = {}) {
   ovState[i] = { type, data };
   const ov = $('.ov', seat);
   ov.innerHTML = OV[type](i, data);
+  ov.classList.toggle('xl', closeOnLeft(seat));
   ov.classList.add('open');
   updatePanel(i);
   if (type === 'msg') setTimeout(() => { if (ovState[i] && ovState[i].type === 'msg') closeOv(i); }, data.ms || 2600);
+}
+/* ¿Queda el botón central a la derecha del jugador (en su propio sentido de lectura)?
+   Se calcula con la posición del hueco en el tablero, sin transformaciones, y el giro del asiento. */
+function closeOnLeft(seat) {
+  const slot = seat.parentElement, board = slot.parentElement;
+  const dx = board.clientWidth / 2 - (slot.offsetLeft + slot.offsetWidth / 2);
+  const dy = board.clientHeight / 2 - (slot.offsetTop + slot.offsetHeight / 2);
+  const rot = seat.classList.contains('r180') ? 180 : seat.classList.contains('r90') ? 90 : seat.classList.contains('r270') ? 270 : 0;
+  const lx = rot === 0 ? dx : rot === 180 ? -dx : rot === 90 ? dy : -dy;
+  return lx > 1;
 }
 function commitPendingIfOther(i) { if (pending && pending.i !== i) commitPending(); }
 function closeOv(i) {
@@ -1038,25 +1057,25 @@ function openGameMenu() {
   const t = game.timer;
   const lastE = game.undo.length ? game.log[game.undo[game.undo.length - 1].logLen] : null;
   const items = [
-    ['undo', '', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
-    ['hist', '', 'Historial', `${game.log.length} movimientos`],
+    ['undo', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
+    ['hist', 'Historial', pl(game.log.length, 'movimiento', 'movimientos')],
     ...(t.enabled
-      ? [['pass', '', 'Pasar turno', `Turno de ${esc(game.players[t.active].name)}`], ['pause', '', t.since ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
-      : [['timer', '', 'Cronómetro', 'Activar turnos']]),
-    ['dice', '', 'Dados y azar', 'Dado, moneda, jugador al azar'],
-    ['fs', '', 'Pantalla completa', 'Ocultar barras'],
-    ['rot', '', 'Girar menú', 'Para quien está enfrente'],
-    ['flip', '', 'Invertir pantalla', 'Si se ve al revés'],
-    ['restart', '', 'Reiniciar', 'Mismos jugadores'],
-    ['end', '', 'Terminar partida', 'Elegir ganador y ver estadísticas', false, 'hl'],
-    ['exit', '', 'Salir al menú', 'La partida queda guardada', false, 'dk'],
+      ? [['pass', 'Pasar turno', `Le toca a ${esc(game.players[t.active].name)}`], ['pause', t.since ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
+      : [['timer', 'Cronómetro', 'Activar los turnos'], ['random', 'Al azar', 'Elegir un jugador']]),
+    ['dice', 'Dados', 'Dado, moneda o jugador'],
+    ['fs', 'Pantalla', 'Completa, sin barras'],
+    ['rot', 'Girar menú', 'Hacia el otro lado'],
+    ['flip', 'Invertir', 'Si se ve al revés'],
+    ['restart', 'Reiniciar', 'Mismos jugadores'],
+    ['end', 'Terminar', 'Elegir ganador', false, 'hl'],
+    ['exit', 'Salir', 'La partida se guarda'],
+    ['close', 'Cerrar', 'Volver a la mesa', false, 'dk'],
   ];
   const m = modal({
     rot: menuRot, cls: 'gmenu',
     html: `<div class="gm-head"><h2>Menú</h2>
       <span class="row wrap" style="gap:6px"><span class="pill">Partida ${fmtClock(now() - game.startedAt)}</span>${t.enabled ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span></div>
-      <div class="gm-grid">${items.map(([a, ic, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${s}</small></button>`).join('')}</div>`,
-    buttons: [{ label: 'Cerrar', cls: 'ghost' }],
+      <div class="gm-grid">${items.map(([a, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${s}</small></button>`).join('')}</div>`,
     onOpen: (w, close) => {
       $('.gm-grid', w).onclick = e => {
         const b = e.target.closest('[data-a]'); if (!b) return;
@@ -1072,9 +1091,10 @@ function openGameMenu() {
           case 'fs': goFullscreen().then(() => lockOrientation('landscape')); break;
           case 'rot': menuRot = menuRot ? 0 : 180; openGameMenu(); break;
           case 'flip': settings.flip = !settings.flip; saveSettings(); fitGame(); toast('Pantalla invertida (solo si el sistema no gira solo)'); break;
-          case 'restart': modal({ rot: menuRot, title: 'Reiniciar partida', html: '<p>Se vuelve a empezar con los mismos jugadores y asientos. La partida actual no se guardará.</p>', buttons: [{ label: 'Cancelar', cls: 'ghost' }, { label: '↻ Reiniciar', cls: 'danger', onClick: () => restartGame() }] }); break;
+          case 'restart': modal({ rot: menuRot, title: 'Reiniciar partida', html: '<p>Se vuelve a empezar con los mismos jugadores y asientos. La partida actual no se guardará.</p>', buttons: [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Reiniciar', cls: 'danger', onClick: () => restartGame() }] }); break;
           case 'end': openEndGame(); break;
           case 'exit': leaveGame(); break;
+          case 'random': randomPlayer(); break;
         }
       };
     },
