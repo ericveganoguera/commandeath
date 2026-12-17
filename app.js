@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -120,7 +120,7 @@ function store(k, v) {
 }
 let profiles = load(KEYS.profiles, []);
 let games = load(KEYS.games, []);
-const DEFAULT_SETTINGS = { startLife: 40, haptics: true, sound: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
+const DEFAULT_SETTINGS = { startLife: 40, haptics: true, sound: true, alarmFx: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
 let settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
 let game = load(KEYS.current, null);
 const saveProfiles = () => store(KEYS.profiles, profiles);
@@ -182,8 +182,68 @@ function tones(seq, vol = 0.32) {
 const SOUNDS = {
   warn: () => tones([[660, 0.12], [0, 0.04], [660, 0.12]], 0.2),                                       // quedan 10 s
   over: () => tones([[880, 0.16, 'square'], [698, 0.16, 'square'], [523, 0.16, 'square'], [349, 0.5, 'square']], 0.22), // tiempo agotado
-  remind: () => tones([[440, 0.18, 'square'], [349, 0.35, 'square']], 0.2),                            // sigue pasado (cada minuto)
 };
+
+/* Sirena antiaérea: dos tonos desafinados (tercera menor) que suben, se mantienen y caen, con un temblor de rotor. */
+let siren = null;
+function stopSiren() {
+  if (!siren) return;
+  try { siren.stop(); } catch (e) { /* */ }
+  siren = null;
+}
+function playSiren() {
+  if (!settings.sound) return;
+  const ctx = audioCtx();
+  if (!ctx) return;
+  stopSiren();
+  const t0 = ctx.currentTime + 0.03, rise = 2.2, hold = 1.6, fall = 3.2, end = t0 + rise + hold + fall;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t0);
+  out.gain.exponentialRampToValueAtTime(0.3, t0 + 0.6);
+  out.gain.setValueAtTime(0.3, t0 + rise + hold);
+  out.gain.exponentialRampToValueAtTime(0.0001, end);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 3;
+  const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+  lfo.frequency.value = 6; lfoGain.gain.value = 7; lfo.connect(lfoGain);
+  const oscs = [['sawtooth', 1, 0.55], ['square', 1.2, 0.35], ['triangle', 0.5, 0.5]].map(([type, ratio, vol]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; g.gain.value = vol;
+    o.frequency.setValueAtTime(150 * ratio, t0);
+    o.frequency.exponentialRampToValueAtTime(560 * ratio, t0 + rise);
+    o.frequency.setValueAtTime(560 * ratio, t0 + rise + hold);
+    o.frequency.exponentialRampToValueAtTime(140 * ratio, end);
+    lfoGain.connect(o.frequency);
+    o.connect(g).connect(lp);
+    o.start(t0); o.stop(end + 0.05);
+    return o;
+  });
+  lp.connect(out).connect(ctx.destination);
+  lfo.start(t0); lfo.stop(end + 0.05);
+  siren = {
+    stop() {
+      const n = ctx.currentTime;
+      out.gain.cancelScheduledValues(n);
+      out.gain.setValueAtTime(Math.max(out.gain.value, 0.0001), n);
+      out.gain.exponentialRampToValueAtTime(0.0001, n + 0.3);
+      oscs.forEach(o => o.stop(n + 0.35)); lfo.stop(n + 0.35);
+    },
+  };
+}
+SOUNDS.over = playSiren;
+
+/* Alarma visual: 0 nada · 1 panel en rojo · 2 luces de emergencia · 3 + temblor · 4 fin del mundo */
+let alarmLevel = 0;
+function setAlarm(level, overMs = 0, name = '') {
+  const g = $('#game');
+  if (!g) return;
+  if (!settings.alarmFx) level = Math.min(level, 1);
+  if (level !== alarmLevel) { alarmLevel = level; g.dataset.alarm = level || ''; }
+  if (level >= 4) {
+    const msg = `TIEMPO AGOTADO · +${fmtClock(overMs)} · ${name.toUpperCase()}, PASA EL TURNO · `;
+    $$('.tape .track', g).forEach(tr => { if (tr.dataset.msg !== msg) { tr.dataset.msg = msg; tr.textContent = msg.repeat(6); } });
+  }
+}
+function clearAlarm() { stopSiren(); setAlarm(0); }
 
 /* ---------- Modales y avisos ---------- */
 function modal({ title = '', html = '', buttons = [], cls = '', rot = 0, dismiss = true, parent, onOpen, onClose } = {}) {
@@ -569,6 +629,7 @@ function enterGame(isNew) {
   if (isNew) setTimeout(() => spinFirst(game.timer.first), 350);
 }
 function leaveGame() {
+  clearAlarm();
   commitPending();
   persist();
   closeAllModals();
@@ -740,6 +801,7 @@ function advanceTurn() {
 function passTurn() {
   commitPending();
   if (!game.timer.enabled) return;
+  clearAlarm();
   const snap = snapshot('turn');
   advanceTurn();
   pushUndo(snap);
@@ -762,7 +824,7 @@ function enableTimer(i) {
   persist(); updateAll();
 }
 setInterval(() => {
-  if (!game || !game.timer.enabled || $('#game').hidden) return;
+  if (!game || !game.timer.enabled || $('#game').hidden) { if (alarmLevel || siren) clearAlarm(); return; }
   const t = game.timer;
   const seat = $(`.seat[data-i="${t.active}"]`);
   if (!seat) return;
@@ -774,9 +836,13 @@ setInterval(() => {
   if (t.limit && t.since) {
     const left = t.limit * 1000 - el;
     if (left <= 10000 && left > 0 && !t.pre) { t.pre = true; SOUNDS.warn(); buzz(60); }
-    if (over && !t.warned) { t.warned = true; t.lastRemind = el; SOUNDS.over(); buzz([200, 80, 200, 80, 400]); }
-    else if (over && el - (t.lastRemind || 0) >= 60000) { t.lastRemind = el; SOUNDS.remind(); buzz([150, 80, 150]); }
-  }
+    if (over && !t.warned) { t.warned = true; t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
+    else if (over && el - (t.lastRemind || 0) >= 15000) { t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
+    if (over) {
+      const om = el - t.limit * 1000;
+      setAlarm(Math.min(4, 1 + Math.floor(om / 60000)), om, game.players[t.active].name);
+    } else if (alarmLevel || siren) clearAlarm();
+  } else if (alarmLevel || siren) clearAlarm();
 }, 250);
 
 /* --- Fichas: monarca / iniciativa --- */
@@ -815,6 +881,7 @@ const logActor = e => (e.type === 'death' || e.type === 'revive' || e.type === '
 /* --- Render del tablero --- */
 function seatClass(rot) { return 'r' + (rot < 0 ? 360 + rot : rot); }
 function renderGame() {
+  alarmLevel = 0;
   app.hidden = true;
   const el = $('#game');
   el.hidden = false;
@@ -837,6 +904,8 @@ function renderGame() {
         </div>
       </div></div>`).join('')}
   </div>
+  <div class="alarm" aria-hidden="true"><div class="vign"></div><div class="beam"></div><div class="beam b2"></div><div class="strobe"></div>
+    <div class="tape top"><div class="track"></div></div><div class="tape bot"><div class="track"></div></div></div>
   <button class="hamb" data-act="menu" aria-label="Menú de opciones"><span></span><span></span><span></span></button>
   <div class="g-modals" id="g-modals"></div>
   <div class="toast-layer" id="g-toast"></div>`;
@@ -1240,6 +1309,7 @@ function declareWinner(w) {
   });
 }
 function endGame(winner) {
+  clearAlarm();
   commitPending();
   const g = game;
   if (g.timer.enabled) {
@@ -1544,8 +1614,9 @@ function scrSettings() {
       ${sw('autoFullscreen', 'Pantalla completa al jugar', 'Oculta la barra de estado y los botones de navegación')}
       ${sw('wakeLock', 'Mantener pantalla encendida', 'Evita que el móvil se bloquee durante la partida')}
       ${sw('haptics', 'Vibración', 'Al tocar y en el aviso de turno. En iPhone solo al tocar (iOS 17.4 o superior)')}
-      ${sw('sound', 'Sonido de aviso de turno', 'Suena 10 s antes del límite, al pasarse y cada minuto extra. En iPhone no suena con el modo silencio')}
-      <div class="switch"><div class="lbl"><b>Probar el aviso</b><small>Escucha cómo suena cuando se acaba el tiempo</small></div><button class="btn sm" id="testSound">Probar</button></div>
+      ${sw('sound', 'Sonido de aviso de turno', 'Pitido 10 s antes del límite y sirena antiaérea cada 15 s al pasarse. En iPhone no suena en modo silencio')}
+      ${sw('alarmFx', 'Alarma dramática', 'Cada minuto de más: luces rojas, temblor de pantalla y, al tercer minuto, el fin del mundo')}
+      <div class="switch"><div class="lbl"><b>Probar el aviso</b><small>Escucha la sirena (pulsa otra vez para pararla)</small></div><button class="btn sm" id="testSound">Probar</button></div>
       ${sw('askKiller', 'Preguntar quién te eliminó', 'Necesario para las estadísticas de némesis y verdugo')}
     </div>
     <div class="sec-title">Datos</div>
@@ -1569,7 +1640,7 @@ function scrSettings() {
     <p class="foot mut">Commandeath v${APP_VERSION} · funciona sin conexión</p>
   </div>`;
   $('#defLife').onchange = e => { settings.startLife = +e.target.value; if (settings.lastSetup) settings.lastSetup.life = settings.startLife; saveSettings(); toast('Guardado'); };
-  $('#testSound').onclick = () => { if (!settings.sound) { toast('Activa antes el sonido de aviso'); return; } SOUNDS.over(); buzz([200, 80, 200]); };
+  $('#testSound').onclick = () => { if (!settings.sound) { toast('Activa antes el sonido de aviso'); return; } if (siren) { stopSiren(); return; } playSiren(); buzz([400, 150, 400, 150, 800]); };
   $$('[data-k]').forEach(inp => { inp.onchange = () => { settings[inp.dataset.k] = inp.checked; saveSettings(); }; });
   $('#exp').onclick = () => {
     const data = { app: 'commandeath', version: APP_VERSION, exported: new Date().toISOString(), profiles, games, settings };
