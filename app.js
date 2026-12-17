@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.3.2';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -220,6 +220,7 @@ function playSiren() {
   lp.connect(out).connect(ctx.destination);
   lfo.start(t0); lfo.stop(end + 0.05);
   siren = {
+    end,
     stop() {
       const n = ctx.currentTime;
       out.gain.cancelScheduledValues(n);
@@ -838,12 +839,15 @@ setInterval(() => {
   if (t.limit && t.since) {
     const left = t.limit * 1000 - el;
     if (left <= 10000 && left > 0 && !t.pre) { t.pre = true; SOUNDS.warn(); buzz(60); }
+    const om = over ? el - t.limit * 1000 : 0;
+    const level = over ? Math.min(4, 1 + Math.floor(om / 60000)) : 0;
     if (over && !t.warned) { t.warned = true; t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
-    else if (over && el - (t.lastRemind || 0) >= 15000) { t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
-    if (over) {
-      const om = el - t.limit * 1000;
-      setAlarm(Math.min(4, 1 + Math.floor(om / 60000)), om, game.players[t.active].name);
-    } else if (alarmLevel || siren) clearAlarm();
+    else if (level >= 4) {
+      // fin del mundo: la sirena no para, se encadena una tras otra
+      if (!siren || !actx || actx.currentTime > siren.end - 0.25) { t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
+    } else if (over && el - (t.lastRemind || 0) >= 15000) { t.lastRemind = el; playSiren(); buzz([400, 150, 400, 150, 800]); }
+    if (over) setAlarm(level, om, game.players[t.active].name);
+    else if (alarmLevel || siren) clearAlarm();
   } else if (alarmLevel || siren) clearAlarm();
 }, 250);
 

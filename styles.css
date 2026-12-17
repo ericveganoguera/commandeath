@@ -402,12 +402,12 @@ details.card summary{font-weight:800;cursor:pointer}
 #game[data-alarm="4"] .strobe{display:block;animation:strobe 1.3s steps(1) infinite}
 @keyframes strobe{0%{opacity:.4}10%{opacity:0}50%{opacity:.3}60%{opacity:0}}
 /* cinta de peligro con aviso, legible desde los dos lados de la mesa */
-.tape{position:absolute;left:-12%;right:-12%;height:40px;background:var(--ink);display:none;align-items:center;overflow:hidden;
+.tape{position:absolute;left:-12%;right:-12%;height:34px;background:var(--ink);display:none;align-items:center;overflow:hidden;
   border-block:7px solid transparent;border-image:repeating-linear-gradient(-45deg,#ffd21f 0 12px,var(--ink) 12px 24px) 7}
 #game[data-alarm="4"] .tape{display:flex}
-.tape.top{top:2%;transform:rotate(178deg)}
-.tape.bot{bottom:2%;transform:rotate(-2deg)}
-.tape .track{white-space:nowrap;font-family:var(--disp);font-size:17px;color:#ffd21f;animation:marquee 9s linear infinite;will-change:transform}
+.tape.top{top:calc(50% - 53px);transform:rotate(178.5deg)}
+.tape.bot{top:calc(50% + 19px);transform:rotate(-1.5deg)}
+.tape .track{white-space:nowrap;font-family:var(--disp);font-size:15px;color:#ffd21f;animation:marquee 9s linear infinite;will-change:transform}
 @keyframes marquee{to{transform:translateX(-50%)}}
 /* el botón de pasar turno late para que se vea */
 #game[data-alarm] .seat.active.over .pass{animation:passbeat .55s ease-in-out infinite}
