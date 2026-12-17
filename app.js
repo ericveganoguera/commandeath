@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '2.0.0';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,13 +27,39 @@ const fmtDate = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', m
 const fmtDateTime = t => fmtDate(t) + ' · ' + new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const initials = n => (String(n).trim()[0] || '?').toUpperCase();
 
-const COLORS = ['#c0392b', '#2471a3', '#1e8449', '#7d3c98', '#d68910', '#148f77',
-  '#c2185b', '#566573', '#8d5524', '#283593', '#827717', '#00838f'];
+const PALETTE = [
+  ['Blanco', '#efe6cf'], ['Azul', '#2a62c9'], ['Negro', '#2a2230'], ['Rojo', '#d9381e'], ['Verde', '#2f8f46'],
+  ['Incoloro', '#8d8a84'], ['Dorado', '#d4a017'],
+  ['Azorius', '#efe6cf/#2a62c9'], ['Dimir', '#2a62c9/#2a2230'], ['Rakdos', '#2a2230/#d9381e'], ['Gruul', '#d9381e/#2f8f46'],
+  ['Selesnya', '#2f8f46/#efe6cf'], ['Orzhov', '#efe6cf/#2a2230'], ['Izzet', '#2a62c9/#d9381e'], ['Golgari', '#2a2230/#2f8f46'],
+  ['Boros', '#d9381e/#efe6cf'], ['Simic', '#2f8f46/#2a62c9'],
+];
+const COLORS = PALETTE.map(p => p[1]);
+const colName = c => (PALETTE.find(p => p[1] === c) || ['Personal'])[0];
+const parts = c => String(c || '#888888').split('/');
+const fill = c => { const [a, b] = parts(c); return b ? `linear-gradient(120deg,${a} 0 50%,${b} 50% 100%)` : a; };
+const cv = c => `--f:${fill(c)}`;
+
+/* Iconos dibujados a mano, mismo trazo que la calavera */
+const INK = '#16100e';
+const IC = {
+  back: `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg>`,
+  close: `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  sword: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M42 6l-2 9-18 18-5-5L35 10z" fill="#fff"/><path d="M28 16 22 22" fill="none" stroke-width="2"/><path d="M10 25l13 13" fill="none" stroke-width="6"/><path d="M10 25l13 13" fill="none" stroke="#d4a017" stroke-width="2.5"/><path d="M16 32 8 40" fill="none" stroke-width="6"/><circle cx="6.5" cy="41.5" r="3.5" fill="#d9381e"/></svg>`,
+  gem: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M24 4 41 14v20L24 44 7 34V14z" fill="#c6f03a"/><path d="M24 4v14M7 14l17 4 17-4M24 18v26" fill="none" stroke-width="2.4"/><path d="M13 16.5 24 19l11-2.5" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/></svg>`,
+  crown: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M6 37 8 13l9 10 7-14 7 14 9-10 2 24z" fill="#f2c230"/><path d="M6 37h36v5H6z" fill="#d9381e"/><circle cx="24" cy="29" r="3" fill="#2a62c9" stroke-width="2"/></svg>`,
+  tower: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M11 43V15h4V8h5v7h8V8h5v7h4v28z" fill="#efe6cf"/><path d="M19 43V33a5 5 0 0 1 10 0v10" fill="${INK}"/><path d="M22 22h4" stroke-width="3" stroke-linecap="round"/></svg>`,
+  flag: `<svg class="i" viewBox="0 0 48 48" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M12 44V6" fill="none" stroke="#efe6cf" stroke-width="7"/><path d="M12 44V6" fill="none" stroke-width="3"/><path d="M14 8c8-4 14 4 24 0v18c-10 4-16-4-24 0z" fill="#fff"/></svg>`,
+};
+const raysSVG = `<svg class="rays" viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => {
+  const a = (k / 14) * Math.PI * 2, d = Math.PI / 28;
+  return `<path d="M0 0L${(Math.cos(a - d) * 50).toFixed(1)} ${(Math.sin(a - d) * 50).toFixed(1)}L${(Math.cos(a + d) * 50).toFixed(1)} ${(Math.sin(a + d) * 50).toFixed(1)}Z" fill="currentColor"/>`;
+}).join('')}</svg>`;
 const CTR = {
-  poison: { label: 'Veneno', icon: '☣' },
-  energy: { label: 'Energía', icon: '⚡' },
-  exp: { label: 'Experiencia', icon: '✪' },
-  rad: { label: 'Radiación', icon: '☢' },
+  poison: { label: 'Veneno', icon: 'Ven' },
+  energy: { label: 'Energía', icon: 'Ene' },
+  exp: { label: 'Experiencia', icon: 'Exp' },
+  rad: { label: 'Radiación', icon: 'Rad' },
 };
 
 const SKULL = `<svg viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -82,7 +108,7 @@ const KEYS = { profiles: 'vc.profiles', games: 'vc.games', settings: 'vc.setting
 function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function store(k, v) {
   try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
-  catch (e) { toast('⚠️ No se pudo guardar: almacenamiento lleno'); }
+  catch (e) { toast('No se pudo guardar: almacenamiento lleno'); }
 }
 let profiles = load(KEYS.profiles, []);
 let games = load(KEYS.games, []);
@@ -167,7 +193,7 @@ const SCREENS = {
   gamedetail: scrGameDetail, settings: scrSettings,
 };
 function topbar(title, back = 'home', extra = '') {
-  return `<div class="topbar"><button class="back" data-back="${back}" aria-label="Volver">‹</button><h1>${title}</h1>${extra}</div>`;
+  return `<div class="topbar"><button class="back" data-back="${back}" aria-label="Volver">${IC.back}</button><h1>${title}</h1>${extra}</div>`;
 }
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-back]');
@@ -180,14 +206,18 @@ function scrHome() {
   const last = settings.lastSetup;
   const lastNames = last ? setupToCfg(last).players.map(p => p.name).join(' · ') : '';
   app.innerHTML = `<div class="page">
-    <div class="hero">${LOGO}<h1>Commandeath</h1><p class="mut">Contador de vidas para Commander · 2 a 6 jugadores</p></div>
+    <div class="hero">
+      <div class="emblem">${raysSVG}<div class="moon"></div><div class="skullwrap">${SKULL}</div><div class="crownmini">${IC.crown}</div></div>
+      <div class="wordmark">Commandeath</div>
+      <p class="tagline">Lleva las vidas. Entierra a tus amigos.</p>
+    </div>
     <div class="home-menu">
-      ${g ? `<button class="btn primary big" data-a="continue"><b>▶</b><span>Continuar partida<small>${g.players.map(p => esc(p.name)).join(' · ')} · ${fmtDur(now() - g.startedAt)}</small></span></button>` : ''}
-      <button class="btn ${g ? '' : 'primary'} big" data-a="new"><b>＋</b><span>Nueva partida<small>Jugadores, vida inicial, cronómetro…</small></span></button>
-      ${last && !g ? `<button class="btn big" data-a="rematch"><b>⟳</b><span>Repetir última mesa<small>${esc(lastNames)}</small></span></button>` : ''}
-      <button class="btn big" data-a="players"><b>👥</b><span>Jugadores<small>${profiles.length} ${profiles.length === 1 ? 'perfil' : 'perfiles'}</small></span></button>
-      <button class="btn big" data-a="stats"><b>📊</b><span>Estadísticas<small>${games.length} ${games.length === 1 ? 'partida registrada' : 'partidas registradas'}</small></span></button>
-      <button class="btn big" data-a="settings"><b>⚙️</b><span>Ajustes<small>Vida por defecto, vibración, copia de seguridad</small></span></button>
+      ${g ? `<button class="btn primary big" data-a="continue"><b>Continuar partida</b><small>${g.players.map(p => esc(p.name)).join(' · ')} · ${fmtDur(now() - g.startedAt)}</small></button>` : ''}
+      <button class="btn ${g ? '' : 'primary'} big" data-a="new"><b>Nueva partida</b><small>De 2 a 6 jugadores, vida y cronómetro</small></button>
+      ${last && !g ? `<button class="btn big" data-a="rematch"><b>Repetir la última mesa</b><small>${esc(lastNames)}</small></button>` : ''}
+      <button class="btn big" data-a="players"><b>Jugadores</b><small>${profiles.length ? pl(profiles.length, 'perfil', 'perfiles') : 'Crea un perfil por persona'}</small></button>
+      <button class="btn big" data-a="stats"><b>Estadísticas</b><small>${games.length ? pl(games.length, 'partida registrada', 'partidas registradas') : 'Ranking, némesis y rachas'}</small></button>
+      <button class="btn big" data-a="settings"><b>Ajustes</b><small>Vida por defecto, vibración y copias</small></button>
     </div>
     <div id="installBox">${installHTML()}</div>
     <p class="foot mut">Commandeath v${APP_VERSION}</p>
@@ -212,9 +242,9 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || m
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function installHTML() {
   if (isStandalone()) return '';
-  if (deferredPrompt) return `<button class="btn ok block" id="installBtn">📲 Instalar la app en este dispositivo</button>`;
-  if (isIOS()) return `<div class="card install">📲 <b>Instalar en iPhone/iPad:</b> pulsa <b>Compartir</b> <span style="font-size:1.1em">⎋</span> en Safari y elige <b>“Añadir a pantalla de inicio”</b>. Se abrirá a pantalla completa, sin barras.</div>`;
-  return `<div class="card install">📲 <b>Instálala:</b> abre el menú del navegador (⋮) y pulsa <b>“Instalar aplicación”</b> o <b>“Añadir a pantalla de inicio”</b> para usarla a pantalla completa y sin conexión.</div>`;
+  if (deferredPrompt) return `<button class="btn ok block" id="installBtn">Instalar Commandeath en este móvil</button>`;
+  if (isIOS()) return `<div class="card install"><b>Instálala en el iPhone:</b> pulsa <b>Compartir</b> en Safari y elige <b>“Añadir a pantalla de inicio”</b>. Se abrirá a pantalla completa, sin barras.</div>`;
+  return `<div class="card install"><b>Instálala:</b> abre el menú del navegador (⋮) y pulsa <b>“Instalar aplicación”</b> o <b>“Añadir a pantalla de inicio”</b> para usarla a pantalla completa y sin conexión.</div>`;
 }
 function bindInstall() {
   const b = $('#installBtn');
@@ -270,15 +300,15 @@ function scrSetup() {
     <div class="sec-title">Asientos <small style="text-transform:none;letter-spacing:0">(orden de turno, sentido horario)</small></div>
     <div class="card" style="padding:10px">
       <div class="tprev" style="grid-template-columns:${L.cols};grid-template-rows:${L.rows};grid-template-areas:${L.areas}">
-        ${cfg.players.map((p, i) => `<div class="slot" style="grid-area:${L.seats[i][0]}"><div class="seat r${L.seats[i][1] === -90 ? 270 : L.seats[i][1]}"><div class="pv" style="--c:${p.color}"><small>${i + 1}</small>${esc(p.name)}</div></div></div>`).join('')}
+        ${cfg.players.map((p, i) => `<div class="slot" style="grid-area:${L.seats[i][0]}"><div class="seat r${L.seats[i][1] === -90 ? 270 : L.seats[i][1]}"><div class="pv" style="${cv(p.color)}"><small>${i + 1}</small>${esc(p.name)}</div></div></div>`).join('')}
         <div class="dotc"></div>
       </div>
       <p class="mut" style="font-size:.8rem;margin:8px 2px 0">Vista de la mesa con el móvil en horizontal. El asiento 1 es el de abajo a la izquierda.</p>
     </div>
     <div id="seats">${s.seats.slice(0, s.n).map((x, i) => seatRowHTML(x, i)).join('')}</div>
     <div class="row" style="margin-bottom:4px">
-      <button class="btn ghost sm grow" id="shuffle">🔀 Barajar asientos</button>
-      <button class="btn ghost sm grow" id="newProf">＋ Nuevo jugador</button>
+      <button class="btn ghost sm grow" id="shuffle">Barajar asientos</button>
+      <button class="btn ghost sm grow" id="newProf">Nuevo jugador</button>
     </div>
 
     <div class="sec-title">Opciones</div>
@@ -288,9 +318,9 @@ function scrSetup() {
       <div class="switch" ${s.timer ? '' : 'hidden'} id="limitRow"><div class="lbl"><b>Aviso de turno largo</b><small>Parpadea en rojo al superar el tiempo</small></div>
         <select class="inp" id="optLimit" style="width:auto">${[[0, 'Sin límite'], [60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']].map(([v, l]) => `<option value="${v}" ${s.limit === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="switch"><div class="lbl"><b>Quién empieza</b><small>Se anuncia al empezar la partida</small></div>
-        <select class="inp" id="optFirst" style="width:auto"><option value="random">🎲 Al azar</option>${cfg.players.map((p, i) => `<option value="${i}" ${String(s.first) === String(i) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <select class="inp" id="optFirst" style="width:auto"><option value="random">Al azar</option>${cfg.players.map((p, i) => `<option value="${i}" ${String(s.first) === String(i) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
     </div>
-    <div class="sticky-go"><button class="btn primary block" id="goBtn">⚔️ ¡A jugar!</button></div>
+    <div class="sticky-go"><button class="btn primary block" id="goBtn">¡A jugar!</button></div>
   </div>`;
 
   const rerender = () => { const y = scrollY; scrSetup(); window.scrollTo(0, y); };
@@ -363,9 +393,9 @@ function seatRowHTML(x, i) {
     .map(p => `<option value="${p.id}" ${p.id === x.profileId ? 'selected' : ''} ${taken.includes(p.id) ? 'disabled' : ''}>${esc(p.name)}</option>`).join('');
   return `<div class="seat-row" data-seat="${i}">
     <div class="seat-no">${i + 1}</div>
-    <button class="swatch" style="background:${x.color}" aria-label="Color"></button>
+    <button class="swatch" style="background:${fill(x.color)}" aria-label="Color"></button>
     <div class="seat-main">
-      <select class="inp"><option value="">👤 Invitado</option>${opts}<option value="__new">＋ Crear jugador…</option></select>
+      <select class="inp"><option value="">Invitado</option>${opts}<option value="__new">Crear jugador…</option></select>
       ${x.profileId ? '' : `<input class="inp guest" placeholder="Nombre del invitado (Jugador ${i + 1})" value="${esc(x.guest)}" maxlength="20">`}
     </div>
     <button class="pchip ${x.partner ? 'on' : ''}" title="Dos comandantes (compañeros)">${x.partner ? '2 cmd' : '1 cmd'}</button>
@@ -375,8 +405,8 @@ function colorPicker(cur, cb) {
   let sel = cur;
   modal({
     title: 'Color',
-    html: `<div class="swatches">${COLORS.map(c => `<button class="sw ${c === cur ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
-      <div class="field" style="margin-top:10px"><label>Personalizado</label><input type="color" id="cpick" value="${cur}" style="width:100%;height:44px;border:0;background:none"></div>`,
+    html: `<div class="swatches">${COLORS.map(c => `<button class="sw ${c === cur ? 'on' : ''}" data-c="${c}" style="background:${fill(c)}" aria-label="${colName(c)}"><span>${colName(c)}</span></button>`).join('')}</div>
+      <div class="field" style="margin-top:10px"><label>Personalizado</label><input type="color" id="cpick" value="${parts(cur)[0]}" style="width:100%;height:44px;border:0;background:none"></div>`,
     buttons: [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Aceptar', cls: 'primary', onClick: () => cb(sel) }],
     onOpen: w => {
       $('.swatches', w).onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; sel = b.dataset.c; $$('.sw', w).forEach(s => s.classList.toggle('on', s === b)); $('#cpick', w).value = sel; };
@@ -394,8 +424,8 @@ function editProfile(id, after) {
     title: p ? 'Editar jugador' : 'Nuevo jugador',
     html: `<div class="field"><label>Nombre</label><input class="inp" id="pname" maxlength="20" value="${esc(p ? p.name : '')}" placeholder="Ej.: Laura"></div>
       <label class="mut" style="font-size:.85rem">Color</label>
-      <div class="swatches">${COLORS.map(c => `<button class="sw ${c === color ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
-      ${p ? `<button class="btn danger sm" id="pdel" style="margin-top:8px">🗑 Eliminar jugador</button>` : ''}`,
+      <div class="swatches">${COLORS.map(c => `<button class="sw ${c === color ? 'on' : ''}" data-c="${c}" style="background:${fill(c)}" aria-label="${colName(c)}"><span>${colName(c)}</span></button>`).join('')}</div>
+      ${p ? `<button class="btn danger sm" id="pdel" style="margin-top:8px">Eliminar jugador</button>` : ''}`,
     buttons: [{ label: 'Cancelar', cls: 'ghost' }, {
       label: 'Guardar', cls: 'primary', onClick: w => {
         const name = $('#pname', w).value.trim();
@@ -429,11 +459,11 @@ function editProfile(id, after) {
 function scrPlayers() {
   const st = computeStats(() => true);
   app.innerHTML = `<div class="page">
-    ${topbar('Jugadores', 'home', `<button class="btn primary sm" id="addP">＋ Añadir</button>`)}
+    ${topbar('Jugadores', 'home', `<button class="btn primary sm" id="addP">Añadir</button>`)}
     ${profiles.length ? `<div class="plist">${profiles.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).map(p => {
       const s = st.by[p.id];
-      return `<button class="prow" data-id="${p.id}"><div class="avatar" style="background:${p.color}">${esc(initials(p.name))}</div>
-        <div class="grow"><div class="nm">${esc(p.name)}</div><small>${pl(s.played, 'partida', 'partidas')} · ${pl(s.wins, 'victoria', 'victorias')}${s.played ? ` · ${pct(s.wins, s.played)}%` : ''}</small></div><span class="mut">✎</span></button>`;
+      return `<button class="prow" data-id="${p.id}"><div class="avatar" style="background:${fill(p.color)}">${esc(initials(p.name))}</div>
+        <div class="grow"><div class="nm">${esc(p.name)}</div><small>${pl(s.played, 'partida', 'partidas')} · ${pl(s.wins, 'victoria', 'victorias')}${s.played ? ` · ${pct(s.wins, s.played)}%` : ''}</small></div><span class="edit-hint">Editar</span></button>`;
     }).join('')}</div>`
       : `<div class="empty card">Aún no hay jugadores.<br>Crea un perfil para cada persona de tu grupo y así tendréis estadísticas individuales (sin necesidad de apuntar mazos).</div>`}
     <p class="mut" style="font-size:.82rem;margin-top:14px">Toca un jugador para cambiarle el nombre o el color. Los invitados también pueden jugar, pero sus partidas no suman a ningún perfil.</p>
@@ -519,7 +549,7 @@ function undo() {
   game.players.forEach(p => { closeOv(p.i); });
   updateAll();
   buzz(20);
-  toast('↶ Deshecho' + (what ? ': ' + what : ''));
+  toast('Deshecho' + (what ? ': ' + what : ''));
 }
 
 /* --- Cambios de vida y contadores (agrupados) --- */
@@ -656,8 +686,8 @@ function passTurn() {
 }
 function togglePause() {
   const t = game.timer;
-  if (t.since) { t.acc = turnElapsed(); t.since = null; toast('⏸ Cronómetro en pausa'); }
-  else { t.since = now(); toast('▶ Cronómetro en marcha'); }
+  if (t.since) { t.acc = turnElapsed(); t.since = null; toast('Cronómetro en pausa'); }
+  else { t.since = now(); toast('Cronómetro en marcha'); }
   persist(); updateAll();
 }
 function enableTimer(i) {
@@ -675,7 +705,7 @@ setInterval(() => {
   if (!seat) return;
   const el = turnElapsed();
   const tt = $('.tt', seat);
-  if (tt) tt.textContent = fmtClock(el) + (t.since ? '' : ' ⏸');
+  if (tt) tt.textContent = fmtClock(el) + (t.since ? '' : ' · pausa');
   const over = t.limit && el > t.limit * 1000;
   seat.classList.toggle('over', !!over);
   if (over && !t.warned) { t.warned = true; buzz([120, 60, 120]); }
@@ -704,11 +734,11 @@ function logText(e, P) {
     case 'tax': return e.d > 0 ? `${N(e.i)} lanza su comandante${e.slot ? ' (compañero)' : ''} · impuesto +${e.after * 2}` : `${N(e.i)}: impuesto ${e.slot ? '(compañero) ' : ''}corregido a +${e.after * 2}`;
     case 'poison': case 'energy': case 'exp': case 'rad':
       return `${N(e.i)} ${sg(e.d)} ${CTR[e.type].label.toLowerCase()} (${e.after})`;
-    case 'death': return `💀 ${N(e.i)} ha sido eliminado${e.killer != null && e.killer !== e.i ? ' por ' + N(e.killer) : ''}`;
-    case 'revive': return `✨ ${N(e.i)} vuelve a la partida`;
-    case 'turn': return `▶ Turno de ${N(e.i)}`;
-    case 'monarch': return e.i == null ? '👑 Nadie es el monarca' : `👑 ${N(e.i)} es el monarca`;
-    case 'initiative': return e.i == null ? '🏰 Nadie tiene la iniciativa' : `🏰 ${N(e.i)} tiene la iniciativa`;
+    case 'death': return `${N(e.i)} ha sido eliminado${e.killer != null && e.killer !== e.i ? ' por ' + N(e.killer) : ''}`;
+    case 'revive': return `${N(e.i)} vuelve a la partida`;
+    case 'turn': return `Turno de ${N(e.i)}`;
+    case 'monarch': return e.i == null ? 'Nadie es el monarca' : `${N(e.i)} es el monarca`;
+    case 'initiative': return e.i == null ? 'Nadie tiene la iniciativa' : `${N(e.i)} tiene la iniciativa`;
     default: return e.type;
   }
 }
@@ -723,7 +753,7 @@ function renderGame() {
   const L = LAYOUTS[game.players.length];
   el.innerHTML = `<div class="board" style="grid-template-columns:${L.cols};grid-template-rows:${L.rows};grid-template-areas:${L.areas}">
     ${game.players.map((p, i) => `<div class="slot" style="grid-area:${L.seats[i][0]}">
-      <div class="seat ${seatClass(L.seats[i][1])}" data-i="${i}" style="--c:${p.color}">
+      <div class="seat ${seatClass(L.seats[i][1])}" data-i="${i}" style="${cv(p.color)}">
         <div class="pan">
           <button class="zone minus" data-hold="life:${i}:-1" aria-label="Restar vida">−</button>
           <button class="zone plus" data-hold="life:${i}:1" aria-label="Sumar vida">+</button>
@@ -731,9 +761,9 @@ function renderGame() {
           <div class="badges"></div>
           <div class="lifebox"><div class="life"></div><div class="delta"></div></div>
           <div class="chips"></div>
-          <button class="tool t-cmd" data-act="cmd" aria-label="Daño de comandante">⚔️</button>
-          <button class="tool t-ctr" data-act="ctr" aria-label="Contadores">✦</button>
-          <button class="pass" data-act="pass"><span class="tt">0:00</span> · Pasar turno ▸</button>
+          <button class="tool t-cmd" data-act="cmd" aria-label="Daño de comandante">${IC.sword}</button>
+          <button class="tool t-ctr" data-act="ctr" aria-label="Contadores">${IC.gem}</button>
+          <button class="pass" data-act="pass"><span class="tt">0:00</span> · <b>Pasar turno</b></button>
           <div class="dead" data-act="deadtap"><div class="skull">${SKULL}</div><div class="dname"></div><div class="dinfo"></div></div>
           <div class="ov"></div>
         </div>
@@ -762,7 +792,7 @@ function fitGame() {
     el.className = settings.flip ? 'rot270' : 'rot90';
     if (isIOS() && !rotateHintShown) {
       rotateHintShown = true;
-      setTimeout(() => toast('📱 Gira el iPhone en horizontal (con el bloqueo de rotación desactivado) para ocultar la barra superior', 5000), 3800);
+      setTimeout(() => toast('Gira el iPhone en horizontal (con el bloqueo de rotación desactivado) para ocultar la barra superior', 5000), 3800);
     }
   } else { el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = ''; el.className = 'land'; }
 }
@@ -784,13 +814,13 @@ function updatePanel(i) {
   const chips = [];
   game.players.forEach((q, j) => {
     const a = p.cmd[j]; if (!a) return;
-    a.forEach((v, s) => { if (v > 0) chips.push(`<span class="chip ${v >= 15 ? 'warn' : ''}"><i style="--cc:${q.color}"></i>${v}${s ? '²' : ''}</span>`); });
+    a.forEach((v, s) => { if (v > 0) chips.push(`<span class="chip ${v >= 15 ? 'warn' : ''}"><i style="${cv(q.color)}"></i>${v}${s ? '²' : ''}</span>`); });
   });
-  if (p.poison) chips.push(`<span class="chip ${p.poison >= 7 ? 'warn' : ''}">☣ ${p.poison}</span>`);
-  if (p.tax[0] || p.tax[1]) chips.push(`<span class="chip">⚜ +${p.tax[0] * 2}${p.partner ? ' / +' + p.tax[1] * 2 : ''}</span>`);
-  ['energy', 'exp', 'rad'].forEach(k => { if (p[k]) chips.push(`<span class="chip">${CTR[k].icon} ${p[k]}</span>`); });
+  if (p.poison) chips.push(`<span class="chip ${p.poison >= 7 ? 'warn' : ''}">Veneno ${p.poison}</span>`);
+  if (p.tax[0] || p.tax[1]) chips.push(`<span class="chip">Imp. +${p.tax[0] * 2}${p.partner ? ' / +' + p.tax[1] * 2 : ''}</span>`);
+  ['energy', '', 'rad'].forEach(k => { if (p[k]) chips.push(`<span class="chip">${CTR[k].icon} ${p[k]}</span>`); });
   $('.chips', seat).innerHTML = chips.join('');
-  $('.badges', seat).innerHTML = (game.monarch === i ? '<span>👑</span>' : '') + (game.initiative === i ? '<span>🏰</span>' : '');
+  $('.badges', seat).innerHTML = (game.monarch === i ? IC.crown : '') + (game.initiative === i ? IC.tower : '');
   seat.classList.toggle('isdead', p.dead);
   seat.classList.toggle('low', !p.dead && p.life <= 10);
   if (p.dead) {
@@ -801,7 +831,7 @@ function updatePanel(i) {
   const act = t.enabled && t.active === i && !p.dead;
   seat.classList.toggle('active', act);
   if (!act) seat.classList.remove('over');
-  else { const tt = $('.tt', seat); if (tt) tt.textContent = fmtClock(turnElapsed()) + (t.since ? '' : ' ⏸'); }
+  else { const tt = $('.tt', seat); if (tt) tt.textContent = fmtClock(turnElapsed()) + (t.since ? '' : ' · pausa'); }
   // valores de overlays abiertos
   $$('[data-val]', seat).forEach(el => {
     const [k, a, b] = el.dataset.val.split(':');
@@ -843,50 +873,50 @@ const OV = {
     game.players.forEach((q, j) => {
       if (j === i) return;
       const slots = q.partner ? [0, 1] : [0];
-      slots.forEach(s => tiles.push(`<div class="ctile" style="--c:${q.color}">
-        <div class="cn">${esc(q.name)}${s ? ' · 2º' : ''}</div><div class="cv" data-val="cmd:${j}:${s}">0</div>
+      slots.forEach(s => tiles.push(`<div class="ctile" style="${cv(q.color)}">
+        <div class="cn"><em>${esc(q.name)}${s ? ' · 2º' : ''}</em></div><div class="cv" data-val="cmd:${j}:${s}">0</div>
         <button class="ch m" data-hold="cmd:${i}:${j}:${s}:-1" aria-label="Restar">−</button>
         <button class="ch p" data-hold="cmd:${i}:${j}:${s}:1" aria-label="Sumar">+</button></div>`));
     });
     const n = tiles.length;
     const cols = n <= 3 ? n : Math.ceil(n / 2);
     const rows = n <= 3 ? 1 : 2;
-    return `<div class="ovhead"><span>⚔️ Daño de comandante recibido</span><b>❤ <span data-val="life"></span></b><button class="ovx" data-act="close" aria-label="Cerrar">✕</button></div>
+    return `<div class="ovhead"><span>Daño de comandante recibido</span><b><span data-val="life"></span> vidas</b><button class="ovx" data-act="close" aria-label="Cerrar">${IC.close}</button></div>
       <div class="ovgrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${tiles.join('')}</div>`;
   },
   ctr(i) {
     const p = game.players[i];
-    const t = (k, icon, label, valKey, hold) => `<div class="ctile ctr"><div class="cn">${icon} ${label}</div><div class="cv" data-val="${valKey}">0</div>
+    const t = (k, icon, label, valKey, hold) => `<div class="ctile ctr"><div class="cn">${label}</div><div class="cv" data-val="${valKey}">0</div>
       <button class="ch m" data-hold="${hold}:-1" aria-label="Restar">−</button><button class="ch p" data-hold="${hold}:1" aria-label="Sumar">+</button></div>`;
     const tiles = [
-      t('poison', '☣', 'Veneno', 'poison', `ctr:${i}:poison`),
-      t('tax', '⚜', p.partner ? 'Impuesto 1' : 'Impuesto', 'tax:0', `tax:${i}:0`),
-      ...(p.partner ? [t('tax', '⚜', 'Impuesto 2', 'tax:1', `tax:${i}:1`)] : []),
-      t('energy', '⚡', 'Energía', 'energy', `ctr:${i}:energy`),
-      t('exp', '✪', 'Experiencia', 'exp', `ctr:${i}:exp`),
-      t('rad', '☢', 'Radiación', 'rad', `ctr:${i}:rad`),
-      `<button class="ctile tok" data-act="tok" data-tok="monarch"><span class="ic">👑</span><span class="tl">Monarca</span></button>`,
-      `<button class="ctile tok" data-act="tok" data-tok="initiative"><span class="ic">🏰</span><span class="tl">Iniciativa</span></button>`,
-      `<button class="ctile tok bad" data-act="concede"><span class="ic">🏳️</span><span class="tl">Eliminado</span></button>`,
+      t('poison', '', 'Veneno', 'poison', `ctr:${i}:poison`),
+      t('tax', '', p.partner ? 'Impuesto 1' : 'Impuesto', 'tax:0', `tax:${i}:0`),
+      ...(p.partner ? [t('tax', '', 'Impuesto 2', 'tax:1', `tax:${i}:1`)] : []),
+      t('energy', '', 'Energía', 'energy', `ctr:${i}:energy`),
+      t('exp', '', 'Experiencia', 'exp', `ctr:${i}:exp`),
+      t('rad', '', 'Radiación', 'rad', `ctr:${i}:rad`),
+      `<button class="ctile tok" data-act="tok" data-tok="monarch">${IC.crown}<span class="tl">Monarca</span></button>`,
+      `<button class="ctile tok" data-act="tok" data-tok="initiative">${IC.tower}<span class="tl">Iniciativa</span></button>`,
+      `<button class="ctile tok bad" data-act="concede">${IC.flag}<span class="tl">Me rindo</span></button>`,
     ];
     const cols = Math.ceil(tiles.length / 2);
-    return `<div class="ovhead"><span>✦ Contadores</span><button class="ovx" data-act="close" aria-label="Cerrar">✕</button></div>
+    return `<div class="ovhead"><span>Contadores</span><button class="ovx" data-act="close" aria-label="Cerrar">${IC.close}</button></div>
       <div class="ovgrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(2,1fr)">${tiles.join('')}</div>`;
   },
   death(i, d) {
     return `<div class="ovc"><div class="sk-sm">${SKULL}</div><h3>¿Estás muerto?</h3><p>${d.reason}</p>
-      <div class="obtns"><button class="obtn bad" data-act="dead-yes">💀 Sí, estoy muerto</button><button class="obtn good" data-act="dead-no">No, sigo vivo</button></div></div>`;
+      <div class="obtns"><button class="obtn bad" data-act="dead-yes">Sí, estoy muerto</button><button class="obtn good" data-act="dead-no">No, sigo vivo</button></div></div>`;
   },
   killer(i, d) {
     const others = alive().filter(j => j !== i);
     return `<div class="ovc"><h3>¿Quién te ha eliminado?</h3>
-      <div class="obtns">${others.map(j => `<button class="obtn kb ${d.suggest === j ? 'sug' : ''}" style="--c:${game.players[j].color}" data-act="killer" data-j="${j}">${esc(game.players[j].name)}</button>`).join('')}
+      <div class="obtns">${others.map(j => `<button class="obtn kb ${d.suggest === j ? 'sug' : ''}" style="${cv(game.players[j].color)}" data-act="killer" data-j="${j}">${esc(game.players[j].name)}</button>`).join('')}
       <button class="obtn" data-act="killer" data-j="-1">Nadie / Yo mismo</button></div>
-      <button class="obtn" data-act="close" style="background:transparent;text-decoration:underline">Cancelar</button></div>`;
+      <button class="obtn link" data-act="close">Cancelar</button></div>`;
   },
   revive(i) {
     return `<div class="ovc"><h3>¿${esc(game.players[i].name)} vuelve a la partida?</h3><p>Útil si se marcó la muerte por error.</p>
-      <div class="obtns"><button class="obtn good" data-act="revive">✨ Revivir</button><button class="obtn" data-act="close">Cancelar</button></div></div>`;
+      <div class="obtns"><button class="obtn good" data-act="revive">Revivir</button><button class="obtn" data-act="close">Cancelar</button></div></div>`;
   },
   msg(i, d) { return `<div class="ovc"><div class="ovmsg">${d.text}</div>${d.sub ? `<p>${d.sub}</p>` : ''}</div>`; },
 };
@@ -940,7 +970,7 @@ function bindGameInput() {
       case 'pass': passTurn(); break;
       case 'tok': toggleToken(i, b.dataset.tok); break;
       case 'concede': openOv(i, 'death', { reason: 'Vas a marcarte como eliminado.' }); break;
-      case 'dead-no': game.players[i].ignoreLethal = true; persist(); closeOv(i); toast('¡Sigue luchando! 💪'); break;
+      case 'dead-no': game.players[i].ignoreLethal = true; persist(); closeOv(i); toast('¡Sigue luchando!'); break;
       case 'dead-yes': {
         const others = alive().filter(j => j !== i);
         const sug = lethalSource(game.players[i]);
@@ -996,7 +1026,7 @@ function randomPlayer() {
     $(`.seat[data-i="${seq[idx]}"]`)?.classList.add('pick');
     idx++;
     if (idx < seq.length) setTimeout(step, 50 + Math.pow(idx / seq.length, 3) * 320);
-    else setTimeout(() => { $$('.seat').forEach(s => s.classList.remove('pick')); openOv(target, 'msg', { text: '🎯 ¡Tú!', ms: 2200 }); buzz([40, 40, 80]); }, 300);
+    else setTimeout(() => { $$('.seat').forEach(s => s.classList.remove('pick')); openOv(target, 'msg', { text: '¡Te toca!', ms: 2200 }); buzz([40, 40, 80]); }, 300);
   };
   step();
 }
@@ -1008,24 +1038,24 @@ function openGameMenu() {
   const t = game.timer;
   const lastE = game.undo.length ? game.log[game.undo[game.undo.length - 1].logLen] : null;
   const items = [
-    ['undo', '↶', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
-    ['hist', '📜', 'Historial', `${game.log.length} movimientos`],
+    ['undo', '', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
+    ['hist', '', 'Historial', `${game.log.length} movimientos`],
     ...(t.enabled
-      ? [['pass', '⏭', 'Pasar turno', `Turno de ${esc(game.players[t.active].name)}`], ['pause', t.since ? '⏸' : '▶', t.since ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
-      : [['timer', '⏱', 'Cronómetro', 'Activar turnos']]),
-    ['dice', '🎲', 'Dados y azar', 'Dado, moneda, jugador al azar'],
-    ['fs', '⛶', 'Pantalla completa', 'Ocultar barras'],
-    ['rot', '🔃', 'Girar menú', 'Para quien está enfrente'],
-    ['flip', '🔄', 'Invertir pantalla', 'Si se ve al revés'],
-    ['restart', '↻', 'Reiniciar', 'Mismos jugadores'],
-    ['end', '🏁', 'Terminar partida', 'Elegir ganador y ver estadísticas', false, 'hl'],
-    ['exit', '🏠', 'Salir al menú', 'La partida queda guardada'],
+      ? [['pass', '', 'Pasar turno', `Turno de ${esc(game.players[t.active].name)}`], ['pause', '', t.since ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
+      : [['timer', '', 'Cronómetro', 'Activar turnos']]),
+    ['dice', '', 'Dados y azar', 'Dado, moneda, jugador al azar'],
+    ['fs', '', 'Pantalla completa', 'Ocultar barras'],
+    ['rot', '', 'Girar menú', 'Para quien está enfrente'],
+    ['flip', '', 'Invertir pantalla', 'Si se ve al revés'],
+    ['restart', '', 'Reiniciar', 'Mismos jugadores'],
+    ['end', '', 'Terminar partida', 'Elegir ganador y ver estadísticas', false, 'hl'],
+    ['exit', '', 'Salir al menú', 'La partida queda guardada', false, 'dk'],
   ];
   const m = modal({
     rot: menuRot, cls: 'gmenu',
-    html: `<div class="gm-head"><span>Partida · ${game.players.length} jugadores</span>
-      <span class="row wrap" style="gap:6px"><span class="pill">⏱ ${fmtClock(now() - game.startedAt)}</span>${t.enabled ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span></div>
-      <div class="gm-grid">${items.map(([a, ic, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><b>${ic}</b><span>${l}</span><small>${s}</small></button>`).join('')}</div>`,
+    html: `<div class="gm-head"><h2>Menú</h2>
+      <span class="row wrap" style="gap:6px"><span class="pill">Partida ${fmtClock(now() - game.startedAt)}</span>${t.enabled ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span></div>
+      <div class="gm-grid">${items.map(([a, ic, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${s}</small></button>`).join('')}</div>`,
     buttons: [{ label: 'Cerrar', cls: 'ghost' }],
     onOpen: (w, close) => {
       $('.gm-grid', w).onclick = e => {
@@ -1054,7 +1084,7 @@ function openGameMenu() {
 function pickPlayer(title, cb, list = alive()) {
   modal({
     rot: menuRot, title,
-    html: `<div class="pick-list">${list.map(i => `<button class="btn colorbtn" style="--c:${game.players[i].color}" data-i="${i}">${esc(game.players[i].name)}</button>`).join('')}</div>`,
+    html: `<div class="pick-list">${list.map(i => `<button class="btn colorbtn" style="${cv(game.players[i].color)}" data-i="${i}">${esc(game.players[i].name)}</button>`).join('')}</div>`,
     buttons: [{ label: 'Cancelar', cls: 'ghost' }],
     onOpen: (w, close) => { $('.pick-list', w).onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; close(); cb(+b.dataset.i); }; },
   });
@@ -1063,17 +1093,17 @@ function openHistory() {
   const P = game.players;
   const rows = game.log.slice().reverse().map(e => {
     const p = P[logActor(e)];
-    return `<div class="hrow"><span class="tm">${fmtClock(e.t - game.startedAt)}</span><span class="dot" style="background:${p ? p.color : '#666'}"></span><span class="grow">${logText(e, P)}${e.round ? ` <small>· R${e.round}</small>` : ''}</span></div>`;
+    return `<div class="hrow"><span class="tm">${fmtClock(e.t - game.startedAt)}</span><span class="dot" style="background:${fill(p ? p.color : '#666')}"></span><span class="grow">${logText(e, P)}${e.round ? ` <small>· R${e.round}</small>` : ''}</span></div>`;
   }).join('');
   modal({
-    rot: menuRot, title: '📜 Historial',
+    rot: menuRot, title: 'Historial',
     html: `<div class="hist">${rows || '<div class="empty">Sin movimientos</div>'}</div>`,
-    buttons: [{ label: '↶ Deshacer último', cls: 'primary', onClick: () => { undo(); openHistory(); } }, { label: 'Cerrar', cls: 'ghost' }],
+    buttons: [{ label: 'Deshacer último', cls: 'primary', onClick: () => { undo(); openHistory(); } }, { label: 'Cerrar', cls: 'ghost' }],
   });
 }
 function openDice() {
   modal({
-    rot: menuRot, title: '🎲 Dados y azar',
+    rot: menuRot, title: 'Dados y azar',
     html: `<div class="dice-out" id="dOut">?</div><div class="dice-row">
       <button class="btn" data-d="6">d6</button><button class="btn" data-d="20">d20</button><button class="btn" data-d="coin">Moneda</button><button class="btn" data-d="player">Jugador</button>
       <button class="btn" data-d="4">d4</button><button class="btn" data-d="8">d8</button><button class="btn" data-d="10">d10</button><button class="btn" data-d="12">d12</button></div>`,
@@ -1100,10 +1130,10 @@ function restartGame() {
 function openEndGame() {
   const al = alive();
   modal({
-    rot: menuRot, title: '🏁 Terminar partida',
-    html: `<p>¿Quién ha ganado?</p><div class="pick-list">${al.map(i => `<button class="btn colorbtn" style="--c:${game.players[i].color}" data-w="${i}">🏆 ${esc(game.players[i].name)} <small style="color:#fff;opacity:.8;margin-left:auto">${game.players[i].life} ❤</small></button>`).join('')}
-      <button class="btn" data-w="-1">🤝 Empate / sin ganador</button>
-      <button class="btn danger" data-w="discard">🗑 Descartar partida (no se guarda)</button></div>`,
+    rot: menuRot, title: 'Terminar partida',
+    html: `<p>¿Quién ha ganado?</p><div class="pick-list">${al.map(i => `<button class="btn colorbtn" style="${cv(game.players[i].color)}" data-w="${i}">${esc(game.players[i].name)} <small>${game.players[i].life} vidas</small></button>`).join('')}
+      <button class="btn" data-w="-1">Empate o sin ganador</button>
+      <button class="btn danger" data-w="discard">Descartar (no se guarda)</button></div>`,
     buttons: [{ label: 'Cancelar', cls: 'ghost' }],
     onOpen: (w, close) => {
       $('.pick-list', w).onclick = e => {
@@ -1124,9 +1154,9 @@ function declareWinner(w) {
   buzz([80, 60, 80, 60, 200]);
   modal({
     rot: 0, dismiss: false,
-    html: `<div style="text-align:center"><div style="font-size:3.4rem">🏆</div><h2 style="font-size:1.8rem;margin:.2em 0">¡${esc(p.name)} gana!</h2>
-      <p class="mut">${fmtDur(now() - game.startedAt)}${game.timer.enabled ? ` · ${game.timer.round} rondas` : ''}</p></div>`,
-    buttons: [{ label: '↶ Deshacer', cls: 'ghost', onClick: () => undo() }, { label: '📊 Ver estadísticas', cls: 'primary', onClick: () => endGame(w) }],
+    html: `<div style="text-align:center"><div class="bigcrown" style="width:96px;margin:0 auto;rotate:-6deg;filter:drop-shadow(3px 3px 0 #16100e)">${IC.crown}</div><h2 style="font-size:1.8rem;margin:.2em 0">¡${esc(p.name)} gana!</h2>
+      <p class="mut">${fmtDur(now() - game.startedAt)}${game.timer.enabled ? ` · ${pl(game.timer.round, 'ronda', 'rondas')}` : ''}</p></div>`,
+    buttons: [{ label: 'Deshacer', cls: 'ghost', onClick: () => undo() }, { label: 'Ver estadísticas', cls: 'primary', onClick: () => endGame(w) }],
   });
 }
 function endGame(winner) {
@@ -1180,12 +1210,12 @@ function lifeChart(rec) {
   let g = '';
   const step = Math.max(5, Math.ceil((yMax - yMin) / 5 / 5) * 5);
   for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) {
-    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#e74c3c' : '#2a3142'}" stroke-width="${v === 0 ? 1.5 : 1}" ${v === 0 ? '' : 'stroke-dasharray="3 4"'}/>
-      <text x="${L - 6}" y="${y(v) + 4}" fill="#8b93a7" font-size="11" text-anchor="end">${v}</text>`;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#b8141f' : 'rgba(22,16,14,.18)'}" stroke-width="${v === 0 ? 1.5 : 1}" ${v === 0 ? '' : 'stroke-dasharray="3 4"'}/>
+      <text x="${L - 6}" y="${y(v) + 4}" fill="#6d5f57" font-weight="700" font-size="11" text-anchor="end">${v}</text>`;
   }
   const mins = tMax / 60;
   const tStep = mins > 90 ? 30 : mins > 40 ? 15 : mins > 15 ? 5 : mins > 5 ? 2 : 1;
-  for (let m = 0; m <= mins; m += tStep) g += `<text x="${x(m * 60)}" y="${H - 6}" fill="#8b93a7" font-size="11" text-anchor="middle">${m}′</text>`;
+  for (let m = 0; m <= mins; m += tStep) g += `<text x="${x(m * 60)}" y="${H - 6}" fill="#6d5f57" font-weight="700" font-size="11" text-anchor="middle">${m}′</text>`;
   const lines = rec.players.map((p, k) => {
     let d = '';
     S.forEach((r, idx) => { const xx = x(r[0]).toFixed(1), yy = y(r[k + 1]).toFixed(1); d += idx ? `H${xx}V${yy}` : `M${xx} ${yy}`; });
@@ -1193,12 +1223,13 @@ function lifeChart(rec) {
     let mark = '';
     if (p.deathAt != null) {
       const row = S.filter(r => r[0] <= p.deathAt).pop() || S[S.length - 1];
-      mark = `<text x="${x(p.deathAt)}" y="${y(row[k + 1]) - 6}" font-size="14" text-anchor="middle">💀</text>`;
+      mark = `<g transform="translate(${x(p.deathAt).toFixed(1)} ${y(row[k + 1]).toFixed(1)})"><circle r="8" fill="${INK}" stroke="#f1e8d3" stroke-width="2"/><path d="M-3.5-3.5l7 7m0-7-7 7" stroke="#f1e8d3" stroke-width="2.2" stroke-linecap="round"/></g>`;
     }
-    return `<path d="${d}" fill="none" stroke="${p.color}" stroke-width="3" stroke-linejoin="round" opacity=".95"/>${mark}`;
+    const [c1, c2] = parts(p.color);
+    return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c1}" stroke-width="4" stroke-linejoin="round"/>${c2 ? `<path d="${d}" fill="none" stroke="${c2}" stroke-width="4" stroke-dasharray="9 9" stroke-linejoin="round"/>` : ''}${mark}`;
   }).join('');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de la vida">${g}${lines}</svg>
-    <div class="legend">${rec.players.map(p => `<span><i style="background:${p.color}"></i>${esc(p.name)}</span>`).join('')}</div>`;
+    <div class="legend">${rec.players.map(p => `<span><i style="background:${fill(p.color)}"></i>${esc(p.name)}</span>`).join('')}</div>`;
 }
 function awardsFor(rec) {
   const P = rec.players;
@@ -1206,16 +1237,16 @@ function awardsFor(rec) {
   const low = (fn) => { let best = null, bv = Infinity; P.forEach((p, i) => { const v = fn(p); if (v != null && v < bv) { bv = v; best = i; } }); return best != null ? [best, bv] : null; };
   const avg = p => (p.turns && p.turns.length ? sum(p.turns) / p.turns.length : null);
   const out = [];
-  const a = (ic, t, r, txt) => { if (r) out.push(`<div class="award"><span class="ic">${ic}</span><div><b>${t}</b><span style="color:${P[r[0]].color};filter:brightness(1.6)">${esc(P[r[0]].name)}</span><small class="mut">${txt(r[1])}</small></div></div>`); };
-  a('🗡️', 'Verdugo', top(p => p.kills), v => pl(v, 'eliminación', 'eliminaciones'));
-  a('⚔️', 'General', top(p => p.cmdDealt), v => `${v} de daño de comandante`);
-  a('🩹', 'Sanador', top(p => p.gained), v => `+${v} vidas ganadas`);
-  a('🥊', 'Saco de boxeo', top(p => p.lost), v => `${v} vidas perdidas`);
+  const a = (ic, t, r, txt) => { if (r) out.push(`<div class="award"><b>${t}</b><span class="who"><i class="dot" style="background:${fill(P[r[0]].color)}"></i>${esc(P[r[0]].name)}</span><small>${txt(r[1])}</small></div>`); };
+  a('', 'Verdugo', top(p => p.kills), v => pl(v, 'eliminación', 'eliminaciones'));
+  a('', 'General', top(p => p.cmdDealt), v => `${v} de daño de comandante`);
+  a('', 'Sanador', top(p => p.gained), v => `+${v} vidas ganadas`);
+  a('', 'Saco de boxeo', top(p => p.lost), v => `${v} vidas perdidas`);
   if (P.some(p => p.turns && p.turns.length > 1)) {
-    a('🐢', 'Tortuga', top(p => (p.turns && p.turns.length ? avg(p) : null), 0), v => `${fmtClock(v * 1000)} por turno`);
-    a('⚡', 'Rayo', low(p => (p.turns && p.turns.length ? avg(p) : null)), v => `${fmtClock(v * 1000)} por turno`);
+    a('', 'Tortuga', top(p => (p.turns && p.turns.length ? avg(p) : null), 0), v => `${fmtClock(v * 1000)} por turno`);
+    a('', 'Rayo', low(p => (p.turns && p.turns.length ? avg(p) : null)), v => `${fmtClock(v * 1000)} por turno`);
   }
-  a('🧟', 'Superviviente', top(p => (p.low <= 5 && p.place === 1 ? 10 - p.low : null), 0), () => 'ganó al borde de la muerte');
+  a('', 'Superviviente', top(p => (p.low <= 5 && p.place === 1 ? 10 - p.low : null), 0), () => 'ganó al borde de la muerte');
   return out.join('');
 }
 function summaryHTML(rec) {
@@ -1225,37 +1256,37 @@ function summaryHTML(rec) {
   const tt = p => (p.turns && p.turns.length ? sum(p.turns) : 0);
   const hasTurns = P.some(p => p.turns && p.turns.length);
   return `
-    <div class="winner" style="--c:${w ? w.color : '#444'}"><div class="crown">${w ? '👑' : '🤝'}</div><h2>${w ? esc(w.name) + ' gana' : 'Empate'}</h2>
+    <div class="winner" style="${cv(w ? w.color : '#2a2230')}">${w ? `<div class="crown">${IC.crown}</div>` : ''}<h2>${w ? esc(w.name) + ' gana' : 'Empate'}</h2>
       <p>${fmtDateTime(rec.date)}</p></div>
     <div class="kpis k3">
       <div class="kpi"><b>${fmtDur(rec.duration)}</b><span>Duración</span></div>
       <div class="kpi"><b>${rec.rounds ?? '—'}</b><span>Rondas</span></div>
-      <div class="kpi"><b>${rec.n}</b><span>Jugadores · ${rec.startLife} ❤</span></div>
+      <div class="kpi"><b>${rec.n}</b><span>Jugadores · ${rec.startLife} vidas</span></div>
     </div>
     <div class="sec-title">Clasificación</div>
     <div class="card">${order.map(({ p, i }) => `<div class="standing"><div class="place-badge ${p.place === 1 && rec.winner != null ? 'p1' : ''}">${p.place}º</div>
-      <div class="avatar" style="background:${p.color};width:34px;height:34px;font-size:.95rem">${esc(initials(p.name))}</div>
-      <div class="grow"><b>${esc(p.name)}</b><small class="mut">${p.deathAt != null ? `💀 ${p.killedBy != null && p.killedBy !== i ? 'por ' + esc(P[p.killedBy].name) + ' · ' : ''}min ${Math.floor(p.deathAt / 60)}${p.deathRound ? ' · ronda ' + p.deathRound : ''}` : `Termina con ${p.life} ❤`}</small></div>
-      <div class="num" style="font-weight:800">${p.kills ? '🗡️' + p.kills : ''}</div></div>`).join('')}</div>
+      <div class="avatar" style="background:${fill(p.color)};width:34px;height:34px;font-size:.95rem">${esc(initials(p.name))}</div>
+      <div class="grow"><b>${esc(p.name)}</b><small class="mut">${p.deathAt != null ? `Muerto ${p.killedBy != null && p.killedBy !== i ? 'por ' + esc(P[p.killedBy].name) + ' · ' : ''}min ${Math.floor(p.deathAt / 60)}${p.deathRound ? ' · ronda ' + p.deathRound : ''}` : `Termina con ${p.life} vidas`}</small></div>
+      ${p.kills ? `<span class="kills">${pl(p.kills, 'baja', 'bajas')}</span>` : ''}</div>`).join('')}</div>
     <div class="sec-title">Evolución de la vida</div>
     <div class="card">${lifeChart(rec)}</div>
     <div class="sec-title">Premios</div>
     <div class="awards">${awardsFor(rec) || '<p class="mut">Sin premios esta vez.</p>'}</div>
     <div class="sec-title">Estadísticas por jugador</div>
     <div class="card scrollx" style="padding:8px 10px"><table class="tbl"><thead><tr><th>Jugador</th><th>Vida perdida</th><th>Vida ganada</th><th>Cmd. infligido</th><th>Cmd. recibido</th><th>Elim.</th><th>Vida mín.</th>${hasTurns ? '<th>Tiempo total</th><th>Turno medio</th><th>Turno máx.</th>' : ''}</tr></thead>
-      <tbody>${P.map(p => `<tr><td><span class="dot" style="display:inline-block;background:${p.color};width:10px;height:10px;margin-right:6px;vertical-align:middle"></span>${esc(p.name)}</td>
+      <tbody>${P.map(p => `<tr><td><span class="dot" style="display:inline-block;background:${fill(p.color)};width:10px;height:10px;margin-right:6px;vertical-align:middle"></span>${esc(p.name)}</td>
         <td>${p.lost}</td><td>${p.gained}</td><td>${p.cmdDealt}</td><td>${p.cmdTaken}</td><td>${p.kills}</td><td>${p.low}</td>
         ${hasTurns ? `<td>${fmtClock(tt(p) * 1000)}</td><td>${p.turns.length ? fmtClock((tt(p) / p.turns.length) * 1000) : '—'}</td><td>${p.turns.length ? fmtClock(Math.max(...p.turns) * 1000) : '—'}</td>` : ''}</tr>`).join('')}</tbody></table></div>
     ${cmdMatrix(rec)}
-    <details class="card"><summary style="font-weight:700">📜 Historial de la partida (${rec.log ? rec.log.length : 0})</summary>
-      <div class="hist" style="max-height:none">${(rec.log || []).slice().reverse().map(e => { const p = P[logActor(e)]; return `<div class="hrow"><span class="tm">${fmtClock(e.t - rec.date)}</span><span class="dot" style="background:${p ? p.color : '#666'}"></span><span class="grow">${logText(e, P)}</span></div>`; }).join('')}</div></details>`;
+    <details class="card"><summary>Historial de la partida (${rec.log ? rec.log.length : 0})</summary>
+      <div class="hist" style="max-height:none">${(rec.log || []).slice().reverse().map(e => { const p = P[logActor(e)]; return `<div class="hrow"><span class="tm">${fmtClock(e.t - rec.date)}</span><span class="dot" style="background:${fill(p ? p.color : '#666')}"></span><span class="grow">${logText(e, P)}</span></div>`; }).join('')}</div></details>`;
 }
 function cmdMatrix(rec) {
   const P = rec.players;
   const any = P.some(p => Object.values(p.cmd || {}).some(a => a.some(v => v > 0)));
   if (!any) return '';
   return `<div class="sec-title">Daño de comandante (fila recibe de columna)</div>
-    <div class="card scrollx" style="padding:8px 10px"><table class="tbl"><thead><tr><th></th>${P.map(p => `<th style="color:${p.color};filter:brightness(1.7)">${esc(p.name)}</th>`).join('')}</tr></thead>
+    <div class="card scrollx" style="padding:8px 10px"><table class="tbl"><thead><tr><th></th>${P.map(p => `<th >${esc(p.name)}</th>`).join('')}</tr></thead>
     <tbody>${P.map((p, i) => `<tr><td>${esc(p.name)}</td>${P.map((q, j) => { if (i === j) return '<td class="mut">—</td>'; const a = (p.cmd || {})[j] || [0, 0]; const v = a[0] + (a[1] || 0); return `<td style="${v >= 21 ? 'color:#ff6b6b;font-weight:800' : ''}">${v || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function scrGameDetail(arg) {
@@ -1265,8 +1296,8 @@ function scrGameDetail(arg) {
     ${topbar(arg.fresh ? 'Fin de la partida' : 'Partida', arg.fresh ? 'home' : 'stats-games')}
     ${summaryHTML(rec)}
     <div class="stack" style="margin-top:16px">
-      ${arg.fresh ? `<button class="btn primary block" id="again">⟳ Revancha (mismos jugadores)</button><button class="btn block" id="toStats">📊 Estadísticas generales</button><button class="btn ghost block" data-back="home">🏠 Menú principal</button>`
-      : `<button class="btn danger block" id="delG">🗑 Eliminar esta partida</button>`}
+      ${arg.fresh ? `<button class="btn primary block" id="again">Revancha</button><button class="btn block" id="toStats">Estadísticas generales</button><button class="btn ghost block" data-back="home">Menú principal</button>`
+      : `<button class="btn danger block" id="delG">Eliminar esta partida</button>`}
     </div></div>`;
   if (arg.fresh) {
     $('#again').onclick = () => {
@@ -1349,7 +1380,7 @@ function scrStats(tab = 'rank') {
       <div class="kpi"><b>${longest ? fmtDur(longest.duration) : '—'}</b><span>Partida más larga</span></div>
       <div class="kpi"><b>${favPod ? favPod[0] + ' jug.' : '—'}</b><span>Mesa más habitual</span></div>
     </div>
-    <div class="tabs"><button class="btn sm ${tab === 'rank' ? 'primary' : ''}" data-t="rank">🏆 Ranking</button><button class="btn sm ${tab === 'games' ? 'primary' : ''}" data-t="games">🗂 Partidas</button></div>
+    <div class="tabs"><button class="btn sm ${tab === 'rank' ? 'primary' : ''}" data-t="rank">Ranking</button><button class="btn sm ${tab === 'games' ? 'primary' : ''}" data-t="games">Partidas</button></div>
     <div id="tabBody">${tab === 'rank' ? rankHTML(list) : gamesHTML(gs)}</div>
   </div>`;
   $('#perSeg').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; statsPeriod = b.dataset.p; scrStats(tab); };
@@ -1361,11 +1392,11 @@ function scrStats(tab = 'rank') {
 }
 function rankHTML(list) {
   if (!list.length) return `<div class="empty card">Todavía no hay partidas con jugadores registrados en este periodo.<br><br>Crea perfiles en <b>Jugadores</b> y elígelos al empezar cada partida.</div>`;
-  return `<div class="rank">${list.map((s, k) => `<button class="rk" data-pid="${s.id}">
-      <div class="pos ${k === 0 ? 'p1' : ''}">${k === 0 ? '👑' : k + 1}</div>
-      <div class="nm"><span class="dot" style="background:${s.color}"></span><span>${esc(s.name)}</span></div>
+  return `<div class="rank">${list.map((s, k) => `<button class="rk ${k === 0 ? 'first' : ''}" data-pid="${s.id}">
+      <div class="pos">${k + 1}</div>
+      <div class="nm"><span class="dot" style="background:${fill(s.color)}"></span><span>${esc(s.name)}</span></div>
       <div class="val"><b>${pct(s.wins, s.played)}%</b><small>${s.wins}V / ${s.played}P</small></div>
-      <div class="bar" style="--c:${s.color}"><i style="width:${pct(s.wins, s.played)}%"></i></div>
+      <div class="bar" style="${cv(s.color)}"><i style="width:${pct(s.wins, s.played)}%"></i></div>
     </button>`).join('')}</div>
     <p class="mut" style="font-size:.8rem;margin-top:10px">Ordenado por victorias. Toca un jugador para ver su ficha completa: némesis, víctima favorita, rachas, cara a cara…</p>`;
 }
@@ -1373,8 +1404,8 @@ function gamesHTML(gs) {
   if (!gs.length) return `<div class="empty card">No hay partidas en este periodo.</div>`;
   return `<div class="glist">${gs.slice().reverse().map(g => {
     const w = g.winner != null ? g.players[g.winner] : null;
-    return `<button class="gi" data-gid="${g.id}"><div class="dots">${g.players.map(p => `<i style="background:${p.color}"></i>`).join('')}</div>
-      <div class="grow"><div class="t">${w ? '🏆 ' + esc(w.name) : '🤝 Empate'}</div><small class="mut">${fmtDateTime(g.date)} · ${g.n} jug. · ${fmtDur(g.duration)}</small></div><span class="mut">›</span></button>`;
+    return `<button class="gi" data-gid="${g.id}"><div class="dots">${g.players.map(p => `<i style="background:${fill(p.color)}"></i>`).join('')}</div>
+      <div class="grow"><div class="t">${w ? 'Gana ' + esc(w.name) : 'Empate'}</div><small class="mut">${fmtDateTime(g.date)} · ${g.n} jug. · ${fmtDur(g.duration)}</small></div><span class="chev">›</span></button>`;
   }).join('')}</div>`;
 }
 function scrPlayer(id) {
@@ -1386,8 +1417,8 @@ function scrPlayer(id) {
   const prof = profiles.find(p => p.id === id);
   const h2h = Object.entries(s.h2h).map(([pid, h]) => ({ p: profiles.find(x => x.id === pid), ...h })).filter(x => x.p).sort((a, b) => b.games - a.games);
   app.innerHTML = `<div class="page">
-    ${topbar(esc(s.name), 'stats', `<button class="btn sm ghost" id="editMe">✎</button>`)}
-    <div class="winner" style="--c:${s.color};padding:18px"><div class="avatar" style="background:rgba(0,0,0,.25);margin:0 auto;width:56px;height:56px;font-size:1.6rem">${esc(initials(s.name))}</div>
+    ${topbar(esc(s.name), 'stats', `<button class="btn sm ghost" id="editMe">Editar</button>`)}
+    <div class="winner" style="${cv(s.color)}"><div class="avatar">${esc(initials(s.name))}</div>
       <h2>${pct(s.wins, s.played)}% de victorias</h2><p>${pl(s.wins, 'victoria', 'victorias')} en ${pl(s.played, 'partida', 'partidas')} · ${PERIODS[statsPeriod][0].toLowerCase()}</p></div>
     <div class="kpis k3">
       <div class="kpi"><b>${s.avgPlace != null ? s.avgPlace.toFixed(1) + 'º' : '—'}</b><span>Posición media</span></div>
@@ -1404,16 +1435,16 @@ function scrPlayer(id) {
       <div class="kpi"><b>${s.lost}</b><span>Vida perdida</span></div>
     </div>
     <div class="awards" style="margin-bottom:4px">
-      <div class="award"><span class="ic">😈</span><div><b>Némesis</b><span>${nem ? esc(nem.name) : '—'}</span><small class="mut">${nem ? `te ha eliminado ${nem.n} ${nem.n === 1 ? 'vez' : 'veces'}` : 'nadie te ha eliminado aún'}</small></div></div>
-      <div class="award"><span class="ic">🎯</span><div><b>Víctima favorita</b><span>${vic ? esc(vic.name) : '—'}</span><small class="mut">${vic ? `eliminado ${vic.n} ${vic.n === 1 ? 'vez' : 'veces'}` : 'sin eliminaciones'}</small></div></div>
+      <div class="award"><b>Némesis</b><span>${nem ? esc(nem.name) : '—'}</span><small class="mut">${nem ? `te ha eliminado ${nem.n} ${nem.n === 1 ? 'vez' : 'veces'}` : 'nadie te ha eliminado aún'}</small></div>
+      <div class="award"><b>Víctima favorita</b><span>${vic ? esc(vic.name) : '—'}</span><small class="mut">${vic ? `eliminado ${vic.n} ${vic.n === 1 ? 'vez' : 'veces'}` : 'sin eliminaciones'}</small></div>
     </div>
     <div class="sec-title">Por tamaño de mesa</div>
-    <div class="card">${Object.keys(s.pods).length ? Object.entries(s.pods).sort((a, b) => a[0] - b[0]).map(([n, d]) => `<div class="hbar"><span>${n} jugadores</span><div class="bar" style="--c:${s.color}"><i style="width:${pct(d.wins, d.played)}%"></i></div><span class="num" style="text-align:right">${pct(d.wins, d.played)}% <small>(${d.wins}/${d.played})</small></span></div>`).join('') : '<p class="mut">—</p>'}</div>
+    <div class="card">${Object.keys(s.pods).length ? Object.entries(s.pods).sort((a, b) => a[0] - b[0]).map(([n, d]) => `<div class="hbar"><span>${n} jugadores</span><div class="bar" style="${cv(s.color)}"><i style="width:${pct(d.wins, d.played)}%"></i></div><span class="num" style="text-align:right">${pct(d.wins, d.played)}% <small>(${d.wins}/${d.played})</small></span></div>`).join('') : '<p class="mut">—</p>'}</div>
     <div class="sec-title">Cara a cara</div>
     <div class="card scrollx" style="padding:8px 10px">${h2h.length ? `<table class="tbl"><thead><tr><th>Rival</th><th>Juntos</th><th>Ganas tú</th><th>Gana el rival</th></tr></thead><tbody>
-      ${h2h.map(h => `<tr><td><span class="dot" style="display:inline-block;background:${h.p.color};width:10px;height:10px;margin-right:6px;vertical-align:middle"></span>${esc(h.p.name)}</td><td>${h.games}</td><td>${h.mine}</td><td>${h.theirs}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Sin rivales registrados.</p>'}</div>
+      ${h2h.map(h => `<tr><td><span class="dot" style="display:inline-block;background:${fill(h.p.color)};width:10px;height:10px;margin-right:6px;vertical-align:middle"></span>${esc(h.p.name)}</td><td>${h.games}</td><td>${h.mine}</td><td>${h.theirs}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Sin rivales registrados.</p>'}</div>
     <div class="sec-title">Últimas partidas</div>
-    <div class="glist">${s.last.slice(0, 15).map(g => `<button class="gi" data-gid="${g.id}"><div class="place-badge ${g.won ? 'p1' : ''}">${g.place || '—'}º</div><div class="grow"><div class="t">${g.won ? 'Victoria' : g.place ? g.place + 'º de ' + g.n : '—'}</div><small class="mut">${fmtDateTime(g.date)} · ${g.n} jugadores</small></div><span class="mut">›</span></button>`).join('') || '<div class="empty">—</div>'}</div>
+    <div class="glist">${s.last.slice(0, 15).map(g => `<button class="gi" data-gid="${g.id}"><div class="place-badge ${g.won ? 'p1' : ''}">${g.place || '—'}º</div><div class="grow"><div class="t">${g.won ? 'Victoria' : g.place ? g.place + 'º de ' + g.n : '—'}</div><small class="mut">${fmtDateTime(g.date)} · ${g.n} jugadores</small></div><span class="chev">›</span></button>`).join('') || '<div class="empty">—</div>'}</div>
   </div>`;
   app.querySelector('.glist').onclick = e => { const g = e.target.closest('[data-gid]'); if (g) go('gamedetail', { id: g.dataset.gid }); };
   $('#editMe').onclick = () => prof && editProfile(id, p => (p ? scrPlayer(id) : go('stats')));
@@ -1441,15 +1472,15 @@ function scrSettings() {
       <button class="btn block" id="exp">⬇️ Exportar copia de seguridad</button>
       <button class="btn block" id="imp">⬆️ Importar copia de seguridad</button>
       <input type="file" id="impFile" accept=".json,application/json" hidden>
-      <button class="btn danger block" id="wipeStats">🗑 Borrar todas las partidas</button>
-      <button class="btn danger block" id="wipeAll">💣 Borrar todos los datos</button>
+      <button class="btn danger block" id="wipeStats">Borrar todas las partidas</button>
+      <button class="btn danger block" id="wipeAll">Borrar todos los datos</button>
     </div>
     <div class="sec-title">Cómo se usa</div>
     <div class="card" style="font-size:.88rem;line-height:1.5">
       • <b>Toca</b> la mitad izquierda/derecha de tu panel para restar/sumar 1. <b>Mantén pulsado</b> para ±10.<br>
-      • <b>⚔️</b> abre el daño de comandante recibido (resta vida automáticamente; mantener = ±5).<br>
-      • <b>✦</b> abre veneno, impuesto de comandante, energía, experiencia, radiación, monarca, iniciativa y rendición.<br>
-      • El botón central <b>☰</b> abre el menú: deshacer, historial, cronómetro, dados, terminar…<br>
+      • La <b>espada</b> abre el daño de comandante recibido (resta vida automáticamente; mantener = ±5).<br>
+      • La <b>gema verde</b> abre veneno, impuesto de comandante, energía, experiencia, radiación, monarca, iniciativa y rendición.<br>
+      • El botón central de <b>tres barras</b> abre el menú: deshacer, historial, cronómetro, dados, terminar…<br>
       • Al llegar a 0 vidas, 10 venenos o 21 de daño de un comandante se te pregunta si estás muerto.<br>
       • Si el panel muerto se tocó por error, tócalo para revivir (o usa Deshacer).
     </div>

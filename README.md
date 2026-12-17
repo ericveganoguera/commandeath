@@ -22,6 +22,16 @@ Contador de vidas para **Magic: The Gathering – Commander**, de 2 a 6 jugadore
 - **Copia de seguridad**: exporta e importa los datos en JSON para pasarlos a otro móvil.
 - Se mantiene la pantalla encendida y vibra al tocar.
 
+## Diseño
+
+El estilo es de pegatina macabra:
+- fondo de sangre seca
+- tarjetas color hueso con trazo de tinta y sombra dura
+- verde veneno como acento
+- tipografías Bowlby One y Figtree, incluidas en el repositorio para que funcionen sin conexión
+
+Los jugadores eligen color entre los cinco colores de maná (más incoloro y dorado) o uno de los diez gremios, que se pinta como una carta híbrida bicolor.
+
 ## Instalar
 
 Abre la web en el móvil y luego:
