@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -749,14 +749,27 @@ function renderGame() {
 function fitGame() {
   const el = $('#game');
   if (el.hidden) return;
-  const w = innerWidth, h = innerHeight;
+  let w = innerWidth, h = innerHeight;
+  // iOS (app instalada): innerHeight a veces descuenta la barra de estado y deja una franja vacía.
+  // La app ocupa toda la pantalla, así que usamos el tamaño real de la pantalla.
+  if (isIOS() && isStandalone()) {
+    const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+    if (h > w) { w = a; h = b; } else { w = b; h = a; }
+  }
   if (h > w) {
     el.style.width = h + 'px'; el.style.height = w + 'px';
     el.style.transform = settings.flip ? `translate(0,${h}px) rotate(-90deg)` : `translate(${w}px,0) rotate(90deg)`;
-  } else { el.style.width = '100%'; el.style.height = '100%'; el.style.transform = ''; }
+    el.className = settings.flip ? 'rot270' : 'rot90';
+    if (isIOS() && !rotateHintShown) {
+      rotateHintShown = true;
+      setTimeout(() => toast('📱 Gira el iPhone en horizontal (con el bloqueo de rotación desactivado) para ocultar la barra superior', 5000), 3800);
+    }
+  } else { el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = ''; el.className = 'land'; }
 }
+let rotateHintShown = false;
 addEventListener('resize', fitGame);
-addEventListener('orientationchange', () => setTimeout(fitGame, 200));
+addEventListener('orientationchange', () => { fitGame(); setTimeout(fitGame, 300); });
+if (window.visualViewport) visualViewport.addEventListener('resize', fitGame);
 
 function updateAll() { if (game && !$('#game').hidden) game.players.forEach((_, i) => updatePanel(i)); }
 function updatePanel(i) {
