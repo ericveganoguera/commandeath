@@ -194,7 +194,10 @@ window.Cloud = (() => {
   function onGameSaved(rec) {
     if (!signedIn() || !hasAccounts(rec)) return;
     rec.sync = 'pending'; rec.by = myId(); saveGames();
-    connect().then(flush).catch(() => { });
+    connect().then(flush).then(() => {
+      const el = $('.sync');
+      if (el && current.name === 'gamedetail' && current.arg && current.arg.id === rec.id) el.outerHTML = syncBadge(rec);
+    }).catch(() => { });
   }
   async function loadDetail(rec) {
     if (rec.full || !rec.cloud) return;
@@ -338,9 +341,10 @@ window.Cloud = (() => {
 
       <div class="sec-title">Grupos de juego</div>
       <div class="card stack">
-        ${st.groups.map(g => `<div class="grp"><div class="grow"><b>${esc(g.name)}</b><small class="mut">${pl(g.members.length, 'miembro', 'miembros')} · código <span class="fcode sm">${esc(g.code)}</span></small>
-          <div class="mini">${g.members.map(id => `<span title="${esc(person(id).name)}" style="background:${fill(person(id).color)}">${esc(initials(person(id).name))}</span>`).join('')}</div></div>
-          <div class="stack" style="gap:6px"><button class="btn sm" data-gshare="${g.id}">Invitar</button><button class="btn ghost sm" data-gleave="${g.id}">Salir</button></div></div>`).join('')
+        ${st.groups.map(g => `<div class="grp"><div class="grp-top"><b>${esc(g.name)}</b><span class="fcode sm">${esc(g.code)}</span></div>
+          <small class="mut">${pl(g.members.length, 'miembro', 'miembros')} · comparte el código para invitar</small>
+          <div class="mini">${g.members.map(id => `<span title="${esc(person(id).name)}" style="background:${fill(person(id).color)}">${esc(initials(person(id).name))}</span>`).join('')}</div>
+          <div class="row"><button class="btn sm grow" data-gshare="${g.id}">Invitar</button><button class="btn ghost sm grow" data-gleave="${g.id}">Salir</button></div></div>`).join('')
           || '<p class="mut" style="margin:0;font-size:.85rem">Un grupo es vuestra mesa habitual: todos sus miembros pueden sentarse en las partidas de los demás sin ser amigos uno a uno, y tenéis un ranking propio.</p>'}
         <div class="row"><button class="btn sm grow" id="newG">Crear grupo</button><button class="btn sm ghost grow" id="joinG">Unirme con código</button></div>
       </div>

@@ -56,7 +56,7 @@ svg.i{width:1em;height:1em;display:block;flex:none}
 .btn.danger{background:var(--blood);color:var(--bone)}
 .btn.ok{background:var(--lime)}
 .btn.ghost{background:transparent;color:var(--bone);border-color:var(--bone);box-shadow:none}
-.modal .btn.ghost{color:var(--ink);border-color:var(--ink)}
+.modal .btn.ghost,.card .btn.ghost{color:var(--ink);border-color:var(--ink)}
 .btn.block{width:100%}
 .btn.sm{min-height:44px;padding:8px 14px;font-size:15px;border-radius:12px}
 .row{display:flex;gap:10px;align-items:center}
@@ -424,9 +424,11 @@ details.card summary{font-weight:800;cursor:pointer}
 .frow b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frow .avatar,.grp .avatar{border:2px solid var(--ink)}
 .card .sub{font:800 12px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-top:4px}
-.grp{display:flex;gap:10px;align-items:flex-start;padding-bottom:10px;border-bottom:2px dashed rgba(22,16,14,.2)}
-.grp small{display:block;margin-top:2px}
-.grp .mini{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.grp{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:2px dashed rgba(22,16,14,.2)}
+.grp-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grp-top b{font-family:var(--disp);font-size:19px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp .fcode.sm{flex:none;font-size:15px;background:var(--lime);border:2px solid var(--ink);border-radius:8px;padding:2px 8px 0}
+.grp .mini{display:flex;flex-wrap:wrap;gap:3px}
 .grp .mini span{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font:800 11px/1 var(--body);color:#fff;text-shadow:0 1px 0 var(--ink);border:2px solid var(--ink)}
 .acc-intro h2{font-family:var(--disp);font-size:24px;line-height:1.05;margin:2px 0 8px}
 .acc-intro p{margin:0 0 8px;line-height:1.45}

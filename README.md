@@ -39,9 +39,21 @@ Abre la web en el móvil y luego:
 - **Android (Chrome)**: menú ⋮ → *Instalar aplicación*.
 - **iPhone (Safari)**: Compartir → *Añadir a pantalla de inicio*.
 
+## Cuentas, amigos y grupos (opcional)
+
+Se puede jugar siempre **sin cuenta**: como invitado o con jugadores locales guardados en el móvil.
+
+Si se activan las cuentas (ver [`supabase/README.md`](supabase/README.md)):
+
+- Cada persona inicia sesión con **Google** (Apple, más adelante) y tiene un **código de amigo** de 6 letras.
+- Solo hace falta **un móvil** con sesión iniciada en la mesa: quien lleva la partida sienta a sus **amigos** o a gente de sus **grupos de juego**, y la partida suma a las estadísticas de todos.
+- Los **grupos de juego** (vuestra mesa habitual) tienen código de invitación y **ranking propio**.
+- Las partidas se guardan primero en el móvil y se suben solas cuando hay conexión.
+- Un jugador local antiguo se puede **vincular** a una cuenta para conservar su historial.
+
 ## Desarrollo
 
-Son archivos estáticos sin dependencias: `index.html`, `styles.css`, `app.js`, `sw.js` y `manifest.webmanifest`. Para probarla en local:
+Son archivos estáticos sin paso de compilación: `index.html`, `styles.css`, `app.js`, `cloud.js` (cuentas), `config.js`, `sw.js` y `manifest.webmanifest`. La única dependencia es la librería de Supabase, incluida en `vendor/` y cargada solo si hay cuentas configuradas. Para probarla en local:
 
 ```bash
 python3 -m http.server 8000

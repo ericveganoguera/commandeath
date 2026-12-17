@@ -338,7 +338,7 @@ $$;
 
 -- ---------- RPC: guardar una partida ----------
 -- Idempotente: si la partida ya existe (se reintentó la subida) no hace nada.
--- Solo se puede apuntar en una partida a uno mismo y a amigos aceptados.
+-- Solo se puede apuntar en una partida a uno mismo, a amigos aceptados y a gente de tus grupos.
 create or replace function public.save_game(g jsonb)
 returns text
 language plpgsql
