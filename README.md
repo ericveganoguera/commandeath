@@ -1,0 +1,42 @@
+# 💀 Commandeath
+
+Contador de vidas para **Magic: The Gathering – Commander**, de 2 a 6 jugadores. Es una web app instalable (PWA): funciona a pantalla completa, sin barras, y también sin conexión.
+
+## Funciones
+
+- **De 2 a 6 jugadores**, con cada panel girado hacia su asiento alrededor de la mesa. La partida se juega en horizontal y los menús son verticales.
+- **Toque** en la mitad izquierda o derecha del panel: −1 / +1. **Mantener pulsado**: ±10, con un indicador del cambio acumulado.
+- **Daño de comandante** (⚔️) por oponente, con soporte para **compañeros** (dos comandantes). Resta vida automáticamente y avisa al llegar a 21.
+- **Contadores** (✦): veneno, impuesto de comandante, energía, experiencia, radiación, **monarca**, **iniciativa** y rendición.
+- **Muerte**: al llegar a 0 vidas, 10 venenos o 21 de daño de comandante, el juego pregunta *«¿Estás muerto?»*.
+  - Si respondes que sí, el panel se pone negro con una calavera cómica, y se pregunta quién te ha eliminado.
+  - Si respondes que no, sigues jugando.
+- **Botón central ☰**: deshacer el último movimiento (siempre disponible), historial, cronómetro, dados, reiniciar, terminar y salir.
+- **Cronómetro de turnos**: marca el turno activo, cuenta rondas, avisa de los turnos largos y se puede pausar.
+- **Al terminar**: clasificación, gráfica de la vida, premios (Verdugo, General, Sanador, Tortuga…), tabla por jugador, matriz de daño de comandante e historial completo.
+- **Estadísticas por jugador** sin necesidad de apuntar mazos:
+  - winrate, posición media y rachas
+  - eliminaciones, **némesis** y **víctima favorita**
+  - resultados por tamaño de mesa y **cara a cara**
+  - turno medio y filtros por periodo
+- **Copia de seguridad**: exporta e importa los datos en JSON para pasarlos a otro móvil.
+- Se mantiene la pantalla encendida y vibra al tocar.
+
+## Instalar
+
+Abre la web en el móvil y luego:
+
+- **Android (Chrome)**: menú ⋮ → *Instalar aplicación*.
+- **iPhone (Safari)**: Compartir → *Añadir a pantalla de inicio*.
+
+## Desarrollo
+
+Son archivos estáticos sin dependencias: `index.html`, `styles.css`, `app.js`, `sw.js` y `manifest.webmanifest`. Para probarla en local:
+
+```bash
+python3 -m http.server 8000
+```
+
+Los datos se guardan en el `localStorage` del dispositivo.
+
+*Proyecto de fans, no oficial. Magic: The Gathering es una marca de Wizards of the Coast.*
