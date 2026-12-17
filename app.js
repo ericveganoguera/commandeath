@@ -191,11 +191,44 @@ function stopSiren() {
   try { siren.stop(); } catch (e) { /* */ }
   siren = null;
 }
+/* Grabación real de sirena (sounds/sirena.mp3). Si no está, se usa la sirena sintetizada. */
+let sirenBuf = null, sirenLoading = null;
+function loadSiren() {
+  const ctx = audioCtx();
+  if (!ctx || sirenLoading) return sirenLoading;
+  sirenLoading = fetch('sounds/sirena.mp3')
+    .then(r => { if (!r.ok) throw new Error('sin sirena'); return r.arrayBuffer(); })
+    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+    .then(buf => { sirenBuf = buf; })
+    .catch(() => { });
+  return sirenLoading;
+}
+addEventListener('pointerdown', () => { if (settings.sound) loadSiren(); }, { capture: true, passive: true });
+function playSirenSample(ctx) {
+  const t0 = ctx.currentTime + 0.02;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = sirenBuf;
+  g.gain.setValueAtTime(0.9, t0);
+  src.connect(g).connect(ctx.destination);
+  src.start(t0);
+  siren = {
+    end: t0 + sirenBuf.duration,
+    stop() {
+      const n = ctx.currentTime;
+      g.gain.cancelScheduledValues(n);
+      g.gain.setValueAtTime(g.gain.value, n);
+      g.gain.linearRampToValueAtTime(0, n + 0.3);
+      src.stop(n + 0.35);
+    },
+  };
+}
 function playSiren() {
   if (!settings.sound) return;
   const ctx = audioCtx();
   if (!ctx) return;
   stopSiren();
+  if (sirenBuf) { playSirenSample(ctx); return; }
+  loadSiren();
   const t0 = ctx.currentTime + 0.03, rise = 2.2, hold = 1.6, fall = 3.2, end = t0 + rise + hold + fall;
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.0001, t0);
