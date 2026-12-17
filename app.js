@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.2';
+const APP_VERSION = '0.3.3';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -191,7 +191,8 @@ function stopSiren() {
   try { siren.stop(); } catch (e) { /* */ }
   siren = null;
 }
-/* Grabación real de sirena (sounds/sirena.mp3). Si no está, se usa la sirena sintetizada. */
+/* Grabación real de una sirena antiaérea neumática (sounds/sirena.mp3): arranque, aullido y caída en 15 s.
+   Autor: Glosome, CC BY-SA 4.0 (Wikimedia Commons). Si no carga, se usa la sirena sintetizada. */
 let sirenBuf = null, sirenLoading = null;
 function loadSiren() {
   const ctx = audioCtx();
@@ -1696,6 +1697,7 @@ function scrSettings() {
       • Si el panel muerto se tocó por error, tócalo para revivir (o usa Deshacer).
     </div>
     <p class="foot mut">Commandeath v${APP_VERSION} · funciona sin conexión</p>
+    <p class="foot mut" style="font-size:.75rem">Sirena: «Pneumatic Air Raid Siren» de Glosome, <a href="https://commons.wikimedia.org/wiki/File:Pneumatic_Air_Raid_Siren.wav" target="_blank" rel="noopener" style="color:inherit">Wikimedia Commons</a>, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener" style="color:inherit">CC BY-SA 4.0</a> (recortada y normalizada).</p>
   </div>`;
   $('#defLife').onchange = e => { settings.startLife = +e.target.value; if (settings.lastSetup) settings.lastSetup.life = settings.startLife; saveSettings(); toast('Guardado'); };
   $('#testSound').onclick = () => { if (!settings.sound) { toast('Activa antes el sonido de aviso'); return; } if (siren) { stopSiren(); return; } playSiren(); buzz([400, 150, 400, 150, 800]); };

@@ -59,4 +59,9 @@ El número de versión tiene la forma `X.Y.Z`:
 
 Cada vez que se publica hay que actualizar `APP_VERSION` en `app.js` y `CACHE` en `sw.js`, para que los móviles que ya la tienen instalada descarguen la versión nueva.
 
+## Créditos
+
+- **Sirena** (`sounds/sirena.mp3`): [«Pneumatic Air Raid Siren»](https://commons.wikimedia.org/wiki/File:Pneumatic_Air_Raid_Siren.wav), de Glosome, en Wikimedia Commons. Licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Se ha recortado a un ciclo de 15 segundos (arranque, aullido y caída) y se ha normalizado el volumen. El archivo modificado se comparte con la misma licencia.
+- **Tipografías**: Bowlby One y Figtree (SIL Open Font License).
+
 *Proyecto de fans, no oficial. Magic: The Gathering es una marca de Wizards of the Coast.*
