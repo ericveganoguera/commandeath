@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -252,7 +252,7 @@ function modal({ title = '', html = '', buttons = [], cls = '', rot = 0, dismiss
   wrap.className = 'modal-wrap';
   wrap.innerHTML = `<div class="modal ${cls}" style="--rot:${rot}deg">${title ? `<h2>${title}</h2>` : ''}<div class="modal-body">${html}</div><div class="modal-btns"></div></div>`;
   let closed = false;
-  const close = () => { if (closed) return; closed = true; wrap.remove(); onClose && onClose(); };
+  const close = () => { if (closed) return; closed = true; wrap.remove(); onClose && onClose(); if (host.id === 'g-modals') setTimeout(gameModalsClosed, 0); };
   for (const b of buttons) {
     const el = document.createElement('button');
     el.className = 'btn ' + (b.cls || '');
@@ -629,6 +629,7 @@ function enterGame(isNew) {
   if (isNew) setTimeout(() => spinFirst(game.timer.first), 350);
 }
 function leaveGame() {
+  resumeFromMenu();
   clearAlarm();
   commitPending();
   persist();
@@ -795,7 +796,7 @@ function advanceTurn() {
   const n = game.players.length;
   const nx = nextAliveFrom(t.active);
   for (let k = 1; k <= n; k++) { const j = (t.active + k) % n; if (j === t.first) { t.round++; break; } if (j === nx) break; }
-  t.active = nx; t.turn++; t.acc = 0; t.since = now(); t.warned = false; t.pre = false; t.lastRemind = 0;
+  menuPaused = false; t.active = nx; t.turn++; t.acc = 0; t.since = now(); t.warned = false; t.pre = false; t.lastRemind = 0;
   addLog({ type: 'turn', i: nx });
 }
 function passTurn() {
@@ -818,6 +819,7 @@ function togglePause() {
 function enableTimer(i) {
   commitPending();
   const snap = snapshot('timer');
+  menuPaused = false;
   Object.assign(game.timer, { enabled: true, active: i, first: i, turn: 1, round: 1, acc: 0, since: now() });
   pushUndo(snap);
   addLog({ type: 'turn', i });
@@ -1181,15 +1183,34 @@ function randomPlayer() {
 
 /* --- Menú central --- */
 let menuRot = 0;
+/* El cronómetro de turno se congela mientras el menú central (o algo abierto desde él) está en pantalla */
+let menuPaused = false;
+function pauseForMenu() {
+  const t = game && game.timer;
+  if (!t || !t.enabled || !t.since) return;
+  t.acc = turnElapsed(); t.since = null; menuPaused = true;
+  persist(); updateAll();
+}
+function resumeFromMenu() {
+  if (!menuPaused) return;
+  menuPaused = false;
+  const t = game && game.timer;
+  if (t && t.enabled && !t.since) { t.since = now(); persist(); updateAll(); }
+}
+function gameModalsClosed() {
+  const host = $('#g-modals');
+  if (host && !host.querySelector('.modal-wrap')) resumeFromMenu();
+}
 function openGameMenu() {
   commitPending();
+  pauseForMenu();
   const t = game.timer;
   const lastE = game.undo.length ? game.log[game.undo[game.undo.length - 1].logLen] : null;
   const items = [
     ['undo', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
     ['hist', 'Historial', pl(game.log.length, 'movimiento', 'movimientos')],
     ...(t.enabled
-      ? [['pass', 'Pasar turno', `Le toca a ${esc(game.players[t.active].name)}`], ['pause', t.since ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
+      ? [['pass', 'Pasar turno', `Le toca a ${esc(game.players[t.active].name)}`], ['pause', t.since || menuPaused ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
       : [['timer', 'Cronómetro', 'Activar los turnos'], ['random', 'Al azar', 'Elegir un jugador']]),
     ['dice', 'Dados', 'Dado, moneda o jugador'],
     ['fs', 'Pantalla', 'Completa, sin barras'],
@@ -1214,7 +1235,7 @@ function openGameMenu() {
           case 'undo': undo(); break;
           case 'hist': openHistory(); break;
           case 'pass': passTurn(); break;
-          case 'pause': togglePause(); break;
+          case 'pause': if (menuPaused) { menuPaused = false; toast('Cronómetro en pausa'); } else togglePause(); break;
           case 'timer': pickPlayer('¿De quién es el turno ahora?', i => enableTimer(i)); break;
           case 'dice': openDice(); break;
           case 'fs': goFullscreen().then(() => lockOrientation('landscape')); break;
