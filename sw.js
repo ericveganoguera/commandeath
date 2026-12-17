@@ -1,5 +1,5 @@
 /* Service worker: funciona sin conexión */
-const CACHE = 'commandeath-v0.1.2';
+const CACHE = 'commandeath-v0.2.0';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/bowlby-one.woff2', 'fonts/figtree.woff2'];

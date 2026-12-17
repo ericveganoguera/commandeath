@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.1.2';
+const APP_VERSION = '0.2.0';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -120,7 +120,7 @@ function store(k, v) {
 }
 let profiles = load(KEYS.profiles, []);
 let games = load(KEYS.games, []);
-const DEFAULT_SETTINGS = { startLife: 40, haptics: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
+const DEFAULT_SETTINGS = { startLife: 40, haptics: true, sound: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
 let settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
 let game = load(KEYS.current, null);
 const saveProfiles = () => store(KEYS.profiles, profiles);
@@ -128,7 +128,62 @@ const saveGames = () => store(KEYS.games, games);
 const saveSettings = () => store(KEYS.settings, settings);
 const persist = () => store(KEYS.current, game);
 
-function buzz(p = 8) { if (settings.haptics && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* */ } } }
+/* Vibración: Android usa la Vibration API. iPhone no la tiene; desde iOS 17.4 un interruptor
+   (<input type="checkbox" switch>) da un toque háptico al pulsarlo, pero solo si ocurre durante un toque real. */
+let hapticLabel = null;
+function iosTick() {
+  if (!hapticLabel) {
+    const box = document.createElement('div');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+    box.innerHTML = '<input type="checkbox" switch id="hapticSw" tabindex="-1"><label for="hapticSw"></label>';
+    document.body.appendChild(box);
+    hapticLabel = box.querySelector('label');
+  }
+  try { hapticLabel.click(); } catch (e) { /* */ }
+}
+function buzz(p = 8) {
+  if (!settings.haptics) return;
+  if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* */ } }
+  else if (isIOS()) iosTick();
+}
+
+/* Sonido (Web Audio). iOS lo desbloquea con el primer toque; respeta el interruptor de silencio. */
+let actx = null;
+function audioCtx() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* */ }
+    actx = new AC();
+  }
+  if (actx.state === 'suspended') actx.resume().catch(() => { });
+  return actx;
+}
+addEventListener('pointerdown', () => { if (settings.sound) audioCtx(); }, { capture: true, passive: true });
+function tones(seq, vol = 0.32) {
+  if (!settings.sound) return;
+  const ctx = audioCtx();
+  if (!ctx) return;
+  let t = ctx.currentTime + 0.03;
+  for (const [f, d, type] of seq) {
+    if (f) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + d + 0.03);
+    }
+    t += d + 0.04;
+  }
+}
+const SOUNDS = {
+  warn: () => tones([[660, 0.12], [0, 0.04], [660, 0.12]], 0.2),                                       // quedan 10 s
+  over: () => tones([[880, 0.16, 'square'], [698, 0.16, 'square'], [523, 0.16, 'square'], [349, 0.5, 'square']], 0.22), // tiempo agotado
+  remind: () => tones([[440, 0.18, 'square'], [349, 0.35, 'square']], 0.2),                            // sigue pasado (cada minuto)
+};
 
 /* ---------- Modales y avisos ---------- */
 function modal({ title = '', html = '', buttons = [], cls = '', rot = 0, dismiss = true, parent, onOpen, onClose } = {}) {
@@ -323,7 +378,7 @@ function scrSetup() {
     <div class="card" style="padding:4px 14px">
       <div class="switch"><div class="lbl"><b>Cronómetro de turnos</b><small>Marca el turno activo y mide el tiempo de cada jugador</small></div>
         <label class="tog"><input type="checkbox" id="optTimer" ${s.timer ? 'checked' : ''}><span></span></label></div>
-      <div class="switch" ${s.timer ? '' : 'hidden'} id="limitRow"><div class="lbl"><b>Aviso de turno largo</b><small>Parpadea en rojo al superar el tiempo</small></div>
+      <div class="switch" ${s.timer ? '' : 'hidden'} id="limitRow"><div class="lbl"><b>Aviso de turno largo</b><small>Suena y parpadea en rojo al pasarse del tiempo</small></div>
         <select class="inp" id="optLimit" style="width:auto">${[[0, 'Sin límite'], [60, '1 min'], [120, '2 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']].map(([v, l]) => `<option value="${v}" ${s.limit === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="switch"><div class="lbl"><b>Quién empieza</b><small>Se anuncia al empezar la partida</small></div>
         <select class="inp" id="optFirst" style="width:auto"><option value="random">Al azar</option>${cfg.players.map((p, i) => `<option value="${i}" ${String(s.first) === String(i) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
@@ -679,7 +734,7 @@ function advanceTurn() {
   const n = game.players.length;
   const nx = nextAliveFrom(t.active);
   for (let k = 1; k <= n; k++) { const j = (t.active + k) % n; if (j === t.first) { t.round++; break; } if (j === nx) break; }
-  t.active = nx; t.turn++; t.acc = 0; t.since = now(); t.warned = false;
+  t.active = nx; t.turn++; t.acc = 0; t.since = now(); t.warned = false; t.pre = false; t.lastRemind = 0;
   addLog({ type: 'turn', i: nx });
 }
 function passTurn() {
@@ -716,7 +771,12 @@ setInterval(() => {
   if (tt) tt.textContent = fmtClock(el) + (t.since ? '' : ' · pausa');
   const over = t.limit && el > t.limit * 1000;
   seat.classList.toggle('over', !!over);
-  if (over && !t.warned) { t.warned = true; buzz([120, 60, 120]); }
+  if (t.limit && t.since) {
+    const left = t.limit * 1000 - el;
+    if (left <= 10000 && left > 0 && !t.pre) { t.pre = true; SOUNDS.warn(); buzz(60); }
+    if (over && !t.warned) { t.warned = true; t.lastRemind = el; SOUNDS.over(); buzz([200, 80, 200, 80, 400]); }
+    else if (over && el - (t.lastRemind || 0) >= 60000) { t.lastRemind = el; SOUNDS.remind(); buzz([150, 80, 150]); }
+  }
 }, 250);
 
 /* --- Fichas: monarca / iniciativa --- */
@@ -1483,7 +1543,9 @@ function scrSettings() {
         <select class="inp" id="defLife" style="width:auto">${[20, 25, 30, 40, 50, 60].map(v => `<option ${settings.startLife === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       ${sw('autoFullscreen', 'Pantalla completa al jugar', 'Oculta la barra de estado y los botones de navegación')}
       ${sw('wakeLock', 'Mantener pantalla encendida', 'Evita que el móvil se bloquee durante la partida')}
-      ${sw('haptics', 'Vibración', 'Pequeña vibración al tocar (Android)')}
+      ${sw('haptics', 'Vibración', 'Al tocar y en el aviso de turno. En iPhone solo al tocar (iOS 17.4 o superior)')}
+      ${sw('sound', 'Sonido de aviso de turno', 'Suena 10 s antes del límite, al pasarse y cada minuto extra. En iPhone no suena con el modo silencio')}
+      <div class="switch"><div class="lbl"><b>Probar el aviso</b><small>Escucha cómo suena cuando se acaba el tiempo</small></div><button class="btn sm" id="testSound">Probar</button></div>
       ${sw('askKiller', 'Preguntar quién te eliminó', 'Necesario para las estadísticas de némesis y verdugo')}
     </div>
     <div class="sec-title">Datos</div>
@@ -1507,6 +1569,7 @@ function scrSettings() {
     <p class="foot mut">Commandeath v${APP_VERSION} · funciona sin conexión</p>
   </div>`;
   $('#defLife').onchange = e => { settings.startLife = +e.target.value; if (settings.lastSetup) settings.lastSetup.life = settings.startLife; saveSettings(); toast('Guardado'); };
+  $('#testSound').onclick = () => { if (!settings.sound) { toast('Activa antes el sonido de aviso'); return; } SOUNDS.over(); buzz([200, 80, 200]); };
   $$('[data-k]').forEach(inp => { inp.onchange = () => { settings[inp.dataset.k] = inp.checked; saveSettings(); }; });
   $('#exp').onclick = () => {
     const data = { app: 'commandeath', version: APP_VERSION, exported: new Date().toISOString(), profiles, games, settings };
