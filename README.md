@@ -49,4 +49,14 @@ python3 -m http.server 8000
 
 Los datos se guardan en el `localStorage` del dispositivo.
 
+### Versiones
+
+El número de versión tiene la forma `X.Y.Z`:
+
+- **X**: salida a producción. Mientras sea `0`, la app está en desarrollo.
+- **Y**: cambios importantes, como funciones nuevas o rediseños.
+- **Z**: arreglos y parches.
+
+Cada vez que se publica hay que actualizar `APP_VERSION` en `app.js` y `CACHE` en `sw.js`, para que los móviles que ya la tienen instalada descarguen la versión nueva.
+
 *Proyecto de fans, no oficial. Magic: The Gathering es una marca de Wizards of the Coast.*
