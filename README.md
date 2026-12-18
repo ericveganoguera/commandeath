@@ -39,6 +39,8 @@ Abre la web en el móvil y luego:
 - **Android (Chrome)**: menú ⋮ → *Instalar aplicación*.
 - **iPhone (Safari)**: Compartir → *Añadir a pantalla de inicio*.
 
+Funciona también en dispositivos antiguos con **iOS 12** (por ejemplo el iPad mini 2 o el iPhone 6) y en Android con Chrome reciente. En los navegadores antiguos la app suple con JavaScript lo que les falta: tamaños relativos de los paneles, separación entre elementos y gestos táctiles.
+
 ## Desarrollo
 
 Son archivos estáticos sin dependencias: `index.html`, `styles.css`, `app.js`, `sw.js` y `manifest.webmanifest`. Para probarla en local:

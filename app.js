@@ -1,11 +1,12 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.3';
+const APP_VERSION = '0.3.4';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const addCls = (sel, c) => { const el = $(sel); if (el) el.classList.add(c); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clone = o => JSON.parse(JSON.stringify(o));
 const now = () => Date.now();
@@ -23,6 +24,50 @@ function fmtDur(ms) {
   if (m < 1) return `${Math.max(0, Math.round(ms / 1000))} s`;
   return m >= 60 ? `${Math.floor(m / 60)} h ${pad2(m % 60)} min` : `${m} min`;
 }
+/* ---------- Compatibilidad con Safari antiguo (iPad mini 2, iOS 12) ----------
+   Sin «gap» en flexbox → clase .nogap en <html> (márgenes de reserva en styles.css).
+   Sin unidades de contenedor (cqw/cqh, iOS 16) → se miden las cajas .slot/.pan/.ctile y se
+   escriben sus tamaños en --qw/--qh (y --pqw/--pqh, del contenedor padre). En navegadores
+   modernos no se hace nada: el CSS usa var(--qw, 1cqw). */
+// Para probar en un navegador moderno: ?legacy=cq, ?legacy=gap o ?legacy=all
+const FORCE_LEGACY = (location.search.match(/[?&]legacy=(\w+)/) || [])[1] || '';
+const LEGACY_CQ = /cq|all/.test(FORCE_LEGACY) || !(window.CSS && CSS.supports && CSS.supports('width', '1cqw'));
+let cqUpdate = () => { };
+(function compat() {
+  const root = document.documentElement;
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+    d.appendChild(document.createElement('div')); d.appendChild(document.createElement('div'));
+    document.body.appendChild(d);
+    if (/gap|all/.test(FORCE_LEGACY) || d.scrollHeight !== 1) root.classList.add('nogap');
+    document.body.removeChild(d);
+  } catch (e) { /* */ }
+  if (!LEGACY_CQ) return;
+  root.classList.add('nocq');
+  const px = v => (v / 100).toFixed(3) + 'px';
+  let raf = 0;
+  function measure() {
+    raf = 0;
+    root.style.setProperty('--qw', px(innerWidth)); root.style.setProperty('--qh', px(innerHeight));
+    const els = document.querySelectorAll('.slot,.pan,.ctile');
+    for (let k = 0; k < els.length; k++) {
+      const el = els[k];
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (!w && !h) continue;
+      const par = el.parentElement && el.parentElement.closest('.slot,.pan,.ctile');
+      el.style.setProperty('--pqw', par ? par.style.getPropertyValue('--qw') : px(innerWidth));
+      el.style.setProperty('--pqh', par ? par.style.getPropertyValue('--qh') : px(innerHeight));
+      el.style.setProperty('--qw', px(w)); el.style.setProperty('--qh', px(h));
+    }
+  }
+  cqUpdate = () => { if (!raf) raf = requestAnimationFrame(measure); };
+  new MutationObserver(cqUpdate).observe(document.body, { childList: true, subtree: true });
+  addEventListener('resize', cqUpdate);
+  addEventListener('orientationchange', () => setTimeout(cqUpdate, 300));
+  cqUpdate();
+})();
+
 const fmtDate = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDateTime = t => fmtDate(t) + ' · ' + new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const initials = n => (String(n).trim()[0] || '?').toUpperCase();
@@ -160,7 +205,8 @@ function audioCtx() {
   if (actx.state === 'suspended') actx.resume().catch(() => { });
   return actx;
 }
-addEventListener('pointerdown', () => { if (settings.sound) audioCtx(); }, { capture: true, passive: true });
+const PRESS_EVENTS = window.PointerEvent ? ['pointerdown'] : ['touchstart', 'touchend', 'mousedown'];
+PRESS_EVENTS.forEach(ev => addEventListener(ev, () => { if (settings.sound) audioCtx(); }, { capture: true, passive: true }));
 function tones(seq, vol = 0.32) {
   if (!settings.sound) return;
   const ctx = audioCtx();
@@ -204,7 +250,7 @@ function loadSiren() {
     .catch(() => { });
   return sirenLoading;
 }
-addEventListener('pointerdown', () => { if (settings.sound) loadSiren(); }, { capture: true, passive: true });
+PRESS_EVENTS.forEach(ev => addEventListener(ev, () => { if (settings.sound) loadSiren(); }, { capture: true, passive: true }));
 function playSirenSample(ctx) {
   const t0 = ctx.currentTime + 0.02;
   const src = ctx.createBufferSource(), g = ctx.createGain();
@@ -627,7 +673,8 @@ function scrPlayers() {
     <p class="mut" style="font-size:.82rem;margin-top:14px">Toca un jugador para cambiarle el nombre o el color. Los invitados también pueden jugar, pero sus partidas no suman a ningún perfil.</p>
   </div>`;
   $('#addP').onclick = () => editProfile(null, () => scrPlayers());
-  app.querySelector('.plist')?.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) editProfile(b.dataset.id, () => scrPlayers()); });
+  const plist = app.querySelector('.plist');
+  if (plist) plist.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) editProfile(b.dataset.id, () => scrPlayers()); });
 }
 
 /* ====================================================================
@@ -972,6 +1019,7 @@ function fitGame() {
       setTimeout(() => toast('Gira el iPhone en horizontal (con el bloqueo de rotación desactivado) para ocultar la barra superior', 5000), 3800);
     }
   } else { el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = ''; el.className = 'land'; }
+  cqUpdate();
 }
 let rotateHintShown = false;
 addEventListener('resize', fitGame);
@@ -1121,29 +1169,50 @@ function holdStep(el, big) {
 }
 function bindGameInput() {
   const root = $('#game');
-  root.addEventListener('pointerdown', e => {
-    const el = e.target.closest('[data-hold]');
-    if (!el) return;
-    e.preventDefault();
+  const start = (id, target) => {
+    const el = target && target.closest ? target.closest('[data-hold]') : null;
+    if (!el) return null;
     const st = { el, held: false };
-    holds.set(e.pointerId, st);
+    holds.set(id, st);
     el.classList.add('press');
-    try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ }
     st.t1 = setTimeout(() => {
       st.held = true; holdStep(el, true);
       st.t2 = setInterval(() => holdStep(el, true), 550);
     }, 450);
-  });
-  const fin = (e, apply) => {
-    const st = holds.get(e.pointerId);
+    return el;
+  };
+  const fin = (id, apply) => {
+    const st = holds.get(id);
     if (!st) return;
-    holds.delete(e.pointerId);
+    holds.delete(id);
     clearTimeout(st.t1); clearInterval(st.t2);
     st.el.classList.remove('press');
     if (apply && !st.held) holdStep(st.el, false);
   };
-  root.addEventListener('pointerup', e => fin(e, true));
-  root.addEventListener('pointercancel', e => fin(e, false));
+  if (window.PointerEvent) {
+    root.addEventListener('pointerdown', e => {
+      if (!start(e.pointerId, e.target)) return;
+      e.preventDefault();
+      try { e.target.closest('[data-hold]').setPointerCapture(e.pointerId); } catch (er) { /* */ }
+    });
+    root.addEventListener('pointerup', e => fin(e.pointerId, true));
+    root.addEventListener('pointercancel', e => fin(e.pointerId, false));
+  } else {
+    // Safari antiguo (iOS 12): eventos táctiles, también multitáctil
+    root.addEventListener('touchstart', e => {
+      let used = false;
+      for (let k = 0; k < e.changedTouches.length; k++) { const t = e.changedTouches[k]; if (start('t' + t.identifier, t.target)) used = true; }
+      if (used) e.preventDefault(); // evita el zoom por doble toque y el clic fantasma
+    }, { passive: false });
+    const each = (e, apply) => { for (let k = 0; k < e.changedTouches.length; k++) fin('t' + e.changedTouches[k].identifier, apply); };
+    root.addEventListener('touchend', e => each(e, true));
+    root.addEventListener('touchcancel', e => each(e, false));
+    // que la pantalla de juego no se desplace ni rebote (salvo listas con scroll)
+    root.addEventListener('touchmove', e => { if (!e.target.closest('.modal, .hist, .scrollx, .pick-list')) e.preventDefault(); }, { passive: false });
+    // ratón (por si se usa en un ordenador antiguo)
+    root.addEventListener('mousedown', e => { if (start('m', e.target)) e.preventDefault(); });
+    addEventListener('mouseup', () => fin('m', true));
+  }
   root.addEventListener('contextmenu', e => e.preventDefault());
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
@@ -1185,13 +1254,13 @@ function spinFirst(target) {
   const step = () => {
     $$('.seat').forEach(s => s.classList.remove('pick'));
     const cur = seq[idx];
-    $(`.seat[data-i="${cur}"]`)?.classList.add('pick');
+    addCls(`.seat[data-i="${cur}"]`, 'pick');
     buzz(5);
     idx++;
     if (idx < seq.length) setTimeout(step, 55 + Math.pow(idx / seq.length, 3) * 380);
     else setTimeout(() => {
       $$('.seat').forEach(s => s.classList.remove('pick'));
-      $(`.seat[data-i="${cur}"]`)?.classList.add('flash');
+      addCls(`.seat[data-i="${cur}"]`, 'flash');
       setTimeout(() => $$('.seat').forEach(s => s.classList.remove('flash')), 1600);
       openOv(cur, 'msg', { text: '¡Empiezas tú!', sub: game.timer.enabled ? 'Pulsa «Pasar turno» al acabar' : '', ms: 2800 });
       buzz([40, 40, 80]);
@@ -1211,7 +1280,7 @@ function randomPlayer() {
   let idx = 0;
   const step = () => {
     $$('.seat').forEach(s => s.classList.remove('pick'));
-    $(`.seat[data-i="${seq[idx]}"]`)?.classList.add('pick');
+    addCls(`.seat[data-i="${seq[idx]}"]`, 'pick');
     idx++;
     if (idx < seq.length) setTimeout(step, 50 + Math.pow(idx / seq.length, 3) * 320);
     else setTimeout(() => { $$('.seat').forEach(s => s.classList.remove('pick')); openOv(target, 'msg', { text: '¡Te toca!', ms: 2200 }); buzz([40, 40, 80]); }, 300);
@@ -1469,7 +1538,7 @@ function summaryHTML(rec) {
       <p>${fmtDateTime(rec.date)}</p></div>
     <div class="kpis k3">
       <div class="kpi"><b>${fmtDur(rec.duration)}</b><span>Duración</span></div>
-      <div class="kpi"><b>${rec.rounds ?? '—'}</b><span>Rondas</span></div>
+      <div class="kpi"><b>${rec.rounds != null ? rec.rounds : '—'}</b><span>Rondas</span></div>
       <div class="kpi"><b>${rec.n}</b><span>Jugadores · ${rec.startLife} vidas</span></div>
     </div>
     <div class="sec-title">Clasificación</div>
