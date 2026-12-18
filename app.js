@@ -1,10 +1,17 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.5';
+const APP_VERSION = '0.3.6';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Acorta un texto (que puede venir ya escapado) a n caracteres con «…». Safari antiguo no recorta bien con
+// text-overflow:ellipsis dentro de botones flexibles (se sale por los lados o incluso se bloquea).
+function clipHTML(html, n) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  const t = d.textContent;
+  return esc(t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t);
+}
 const addCls = (sel, c) => { const el = $(sel); if (el) el.classList.add(c); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1333,7 +1340,7 @@ function openGameMenu() {
     rot: menuRot, cls: 'gmenu',
     html: `<div class="gm-head"><h2>Menú</h2>
       <span class="row wrap" style="gap:6px"><span class="pill">Partida ${fmtClock(now() - game.startedAt)}</span>${t.enabled ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span></div>
-      <div class="gm-grid">${items.map(([a, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${s}</small></button>`).join('')}</div>`,
+      <div class="gm-grid">${items.map(([a, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${clipHTML(s, 22)}</small></button>`).join('')}</div>`,
     onOpen: (w, close) => {
       $('.gm-grid', w).onclick = e => {
         const b = e.target.closest('[data-a]'); if (!b) return;
