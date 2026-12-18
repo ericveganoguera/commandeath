@@ -233,7 +233,7 @@ details.card summary{font-weight:800;cursor:pointer}
 /* ---------- Partida ---------- */
 #game{position:fixed;top:0;left:0;width:100%;height:100%;transform-origin:0 0;background:var(--ink);overflow:hidden;touch-action:manipulation;touch-action:none;z-index:10}
 #game .toast-layer{position:absolute;bottom:auto;top:50%;transform:translateY(38px)}
-.board{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;gap:6px;padding:6px}
+.board{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;display:grid;gap:6px;padding:6px}
 #game.land .board{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 #game.rot90 .board{padding:6px max(6px,env(safe-area-inset-bottom)) 6px max(6px,env(safe-area-inset-top))}
 #game.rot270 .board{padding:6px max(6px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom))}

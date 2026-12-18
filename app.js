@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.4';
+const APP_VERSION = '0.3.5';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -62,7 +62,8 @@ let cqUpdate = () => { };
     }
   }
   cqUpdate = () => { if (!raf) raf = requestAnimationFrame(measure); };
-  new MutationObserver(cqUpdate).observe(document.body, { childList: true, subtree: true });
+  // al cambiar el contenido se mide en el acto (antes de pintar), para que no se vea un instante a tamaño erróneo
+  new MutationObserver(() => { if (raf) { cancelAnimationFrame(raf); raf = 0; } measure(); }).observe(document.body, { childList: true, subtree: true });
   addEventListener('resize', cqUpdate);
   addEventListener('orientationchange', () => setTimeout(cqUpdate, 300));
   cqUpdate();
