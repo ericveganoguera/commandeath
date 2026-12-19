@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.6';
+const APP_VERSION = '0.3.7';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);

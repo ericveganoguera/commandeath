@@ -462,3 +462,6 @@ details.card summary{font-weight:800;cursor:pointer}
   .ovc .sk-sm{width:min(24.4*var(--qh,1cqh),17.4*var(--qw,1cqw))}
 }
 .nogap .ov.xl .ovhead > * + *{margin-left:0;margin-right:calc(2*var(--qw,1cqw))}
+/* Iconos centrados en botones redondos: Safari antiguo (iOS 12) no aplica bien display:grid a <button> */
+.back,.ovx{position:relative}
+.tool svg,.back svg,.ovx svg{position:absolute;top:50%;left:50%;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);display:block}
