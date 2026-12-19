@@ -1,6 +1,6 @@
 /* ===== Commandeath — contador de vidas para Commander ===== */
 'use strict';
-const APP_VERSION = '0.3.7';
+const APP_VERSION = '0.4.0';
 
 /* ---------- Utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,6 +12,8 @@ function clipHTML(html, n) {
   const t = d.textContent;
   return esc(t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t);
 }
+// Solo toca el DOM si el contenido cambia (en móviles antiguos cada cambio cuesta)
+function setHTML(el, html) { if (el && el.__h !== html) { el.__h = html; el.innerHTML = html; } }
 const addCls = (sel, c) => { const el = $(sel); if (el) el.classList.add(c); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -63,18 +65,36 @@ let cqUpdate = () => { };
       const w = el.offsetWidth, h = el.offsetHeight;
       if (!w && !h) continue;
       const par = el.parentElement && el.parentElement.closest('.slot,.pan,.ctile');
-      el.style.setProperty('--pqw', par ? par.style.getPropertyValue('--qw') : px(innerWidth));
-      el.style.setProperty('--pqh', par ? par.style.getPropertyValue('--qh') : px(innerHeight));
+      const pw = par ? par.style.getPropertyValue('--qw') : px(innerWidth), ph = par ? par.style.getPropertyValue('--qh') : px(innerHeight);
+      const key = w + '|' + h + '|' + pw + '|' + ph;
+      if (el.__q === key) continue;
+      el.__q = key;
+      el.style.setProperty('--pqw', pw); el.style.setProperty('--pqh', ph);
       el.style.setProperty('--qw', px(w)); el.style.setProperty('--qh', px(h));
     }
   }
   cqUpdate = () => { if (!raf) raf = requestAnimationFrame(measure); };
   // al cambiar el contenido se mide en el acto (antes de pintar), para que no se vea un instante a tamaño erróneo
-  new MutationObserver(() => { if (raf) { cancelAnimationFrame(raf); raf = 0; } measure(); }).observe(document.body, { childList: true, subtree: true });
+  // Se mide en el acto solo si aparecen cajas nuevas (.slot/.pan/.ctile); los cambios de texto (vidas, reloj) no cuentan
+  const BOX = '.slot,.pan,.ctile';
+  const hasBox = n => n.nodeType === 1 && (n.matches(BOX) || !!n.querySelector(BOX));
+  new MutationObserver(recs => {
+    for (let r = 0; r < recs.length; r++) {
+      const added = recs[r].addedNodes;
+      for (let k = 0; k < added.length; k++) {
+        if (hasBox(added[k])) { if (raf) { cancelAnimationFrame(raf); raf = 0; } measure(); return; }
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   addEventListener('resize', cqUpdate);
   addEventListener('orientationchange', () => setTimeout(cqUpdate, 300));
   cqUpdate();
 })();
+
+// Modo ligero: menos efectos y animaciones. Automático en dispositivos antiguos (sin «gap» en flexbox ≈ iOS < 14.5)
+const OLD_DEVICE = document.documentElement.classList.contains('nogap') || /lite/.test(FORCE_LEGACY);
+const isLite = () => (settings.lite == null ? OLD_DEVICE : !!settings.lite);
+function applyLite() { document.documentElement.classList.toggle('lite', isLite()); }
 
 const fmtDate = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDateTime = t => fmtDate(t) + ' · ' + new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -173,7 +193,7 @@ function store(k, v) {
 }
 let profiles = load(KEYS.profiles, []);
 let games = load(KEYS.games, []);
-const DEFAULT_SETTINGS = { startLife: 40, haptics: true, sound: true, alarmFx: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
+const DEFAULT_SETTINGS = { lite: null, startLife: 40, haptics: true, sound: true, alarmFx: true, wakeLock: true, askKiller: true, autoFullscreen: true, flip: false, lastSetup: null };
 let settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
 let game = load(KEYS.current, null);
 const saveProfiles = () => store(KEYS.profiles, profiles);
@@ -198,7 +218,7 @@ function iosTick() {
 function buzz(p = 8) {
   if (!settings.haptics) return;
   if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* */ } }
-  else if (isIOS()) iosTick();
+  else if (isIOS() && !LEGACY_CQ) iosTick();
 }
 
 /* Sonido (Web Audio). iOS lo desbloquea con el primer toque; respeta el interruptor de silencio. */
@@ -698,15 +718,16 @@ function newPlayer(i, c, life) {
 }
 function startGame(cfg) {
   const n = cfg.players.length;
-  const first = cfg.first === 'random' || cfg.first == null ? rnd(n) : Math.min(+cfg.first, n - 1);
+  // Quién empieza se decide al pulsar el botón de la pantalla de inicio; hasta entonces el reloj no corre
+  const firstMode = cfg.first === 'random' || cfg.first == null ? 'random' : Math.min(+cfg.first, n - 1);
+  const first = firstMode === 'random' ? 0 : firstMode;
   game = {
-    id: uid(), v: 1, startedAt: now(), startLife: cfg.life, cfg: clone(cfg),
+    id: uid(), v: 1, startedAt: now(), startLife: cfg.life, cfg: clone(cfg), prestart: true, firstMode,
     players: cfg.players.map((c, i) => newPlayer(i, c, cfg.life)),
     monarch: null, initiative: null, log: [], undo: [], series: [],
-    timer: { enabled: !!cfg.timer, limit: cfg.limit || 0, active: first, first, turn: 1, round: 1, acc: 0, since: now() },
+    timer: { enabled: !!cfg.timer, limit: cfg.limit || 0, active: first, first, turn: 1, round: 1, acc: 0, since: null },
   };
   game.series.push([0, ...game.players.map(p => p.life)]);
-  addLog({ type: 'start', i: first });
   persist();
   enterGame(true);
 }
@@ -716,7 +737,6 @@ function enterGame(isNew) {
   else lockOrientation('landscape');
   keepAwake(true);
   renderGame();
-  if (isNew) setTimeout(() => spinFirst(game.timer.first), 350);
 }
 function leaveGame() {
   resumeFromMenu();
@@ -1002,10 +1022,51 @@ function renderGame() {
   <div class="alarm" aria-hidden="true"><div class="vign"></div><div class="beam"></div><div class="beam b2"></div><div class="strobe"></div>
     <div class="tape top"><div class="track"></div></div><div class="tape bot"><div class="track"></div></div></div>
   <button class="hamb" data-act="menu" aria-label="Menú de opciones"><span></span><span></span><span></span></button>
+  ${game.prestart ? gateHTML() : ''}
   <div class="g-modals" id="g-modals"></div>
   <div class="toast-layer" id="g-toast"></div>`;
   ovState = {};
   fitGame();
+  updateAll();
+}
+/* --- Pantalla de inicio: el tablero se ve detrás, borroso, con un botón grande --- */
+let starting = false;
+function gateHTML() {
+  const fixed = game.firstMode !== 'random';
+  return `<div class="gate"><div class="gate-card">
+    <button class="gate-go" data-act="gate"><span class="gate-in"><b>${fixed ? 'Empieza ' + esc(game.players[game.firstMode].name) : '¿Quién empieza?'}</b>
+      <small>${fixed ? 'Toca para comenzar' : 'Toca para elegir al azar'}</small></span></button>
+    <button class="gate-exit" data-act="gate-exit">Salir al menú</button></div></div>`;
+}
+function beginStart() {
+  if (!game || !game.prestart || starting) return;
+  starting = true;
+  const gid = game.id;
+  const gate = $('.gate');
+  if (gate) { gate.classList.add('out'); setTimeout(() => gate.remove(), 260); }
+  audioCtx();
+  const target = game.firstMode === 'random' ? rnd(game.players.length) : game.firstMode;
+  const announce = () => {
+    if (!game || game.id !== gid) { starting = false; return; }
+    addCls(`.seat[data-i="${target}"]`, 'flash');
+    setTimeout(() => $$('.seat').forEach(s => s.classList.remove('flash')), 1600);
+    openOv(target, 'msg', { text: '¡Empiezas tú!', sub: game.timer.enabled ? 'Pulsa «Pasar turno» al acabar' : '', ms: 2800 });
+    buzz([40, 40, 80]);
+    // cuando desaparece el aviso empieza de verdad la partida (y el reloj)
+    setTimeout(() => realStart(gid, target), 2800);
+  };
+  if (game.firstMode === 'random') spinFirst(target, announce); else announce();
+}
+function realStart(gid, i) {
+  starting = false;
+  if (!game || game.id !== gid || !game.prestart) return;
+  game.prestart = false;
+  const t = game.timer;
+  t.active = i; t.first = i; t.acc = 0; t.since = t.enabled ? now() : null;
+  game.startedAt = now();
+  game.series = [[0, ...game.players.map(p => p.life)]];
+  addLog({ type: 'start', i });
+  persist();
   updateAll();
 }
 function fitGame() {
@@ -1052,8 +1113,8 @@ function updatePanel(i) {
   if (p.poison) chips.push(`<span class="chip ${p.poison >= 7 ? 'warn' : ''}" title="Veneno">${CHIP_IC.poison}${p.poison}</span>`);
   if (p.tax[0] || p.tax[1]) chips.push(`<span class="chip" title="Impuesto de comandante">${CHIP_IC.tax}+${p.tax[0] * 2}${p.partner ? ' / +' + p.tax[1] * 2 : ''}</span>`);
   ['energy', 'exp', 'rad'].forEach(k => { if (p[k]) chips.push(`<span class="chip" title="${CTR[k].label}">${CHIP_IC[k]}${p[k]}</span>`); });
-  $('.chips', seat).innerHTML = chips.join('');
-  $('.badges', seat).innerHTML = (game.monarch === i ? IC.crown : '') + (game.initiative === i ? IC.tower : '');
+  setHTML($('.chips', seat), chips.join(''));
+  setHTML($('.badges', seat), (game.monarch === i ? IC.crown : '') + (game.initiative === i ? IC.tower : ''));
   seat.classList.toggle('isdead', p.dead);
   seat.classList.toggle('low', !p.dead && p.life <= 10);
   if (p.dead) {
@@ -1061,7 +1122,7 @@ function updatePanel(i) {
     $('.dinfo', seat).textContent = `${p.place}º puesto` + (p.killedBy != null && p.killedBy !== i ? ` · eliminado por ${game.players[p.killedBy].name}` : '');
   }
   const t = game.timer;
-  const act = t.enabled && t.active === i && !p.dead;
+  const act = t.enabled && t.active === i && !p.dead && !game.prestart;
   seat.classList.toggle('active', act);
   if (!act) seat.classList.remove('over');
   else { const tt = $('.tt', seat); if (tt) tt.textContent = fmtClock(turnElapsed()) + (t.since ? '' : ' · pausa'); }
@@ -1230,6 +1291,8 @@ function bindGameInput() {
     const a = b.dataset.act;
     switch (a) {
       case 'menu': openGameMenu(); break;
+      case 'gate': beginStart(); break;
+      case 'gate-exit': leaveGame(); break;
       case 'cmd': case 'ctr': openOv(i, a); break;
       case 'close': closeOv(i); commitPending(); break;
       case 'pass': passTurn(); break;
@@ -1252,7 +1315,7 @@ function bindGameInput() {
 }
 
 /* --- ¿Quién empieza? (animación) --- */
-function spinFirst(target) {
+function spinFirst(target, done) {
   const n = game.players.length;
   const seq = [];
   let k = rnd(n);
@@ -1266,14 +1329,7 @@ function spinFirst(target) {
     buzz(5);
     idx++;
     if (idx < seq.length) setTimeout(step, 55 + Math.pow(idx / seq.length, 3) * 380);
-    else setTimeout(() => {
-      $$('.seat').forEach(s => s.classList.remove('pick'));
-      addCls(`.seat[data-i="${cur}"]`, 'flash');
-      setTimeout(() => $$('.seat').forEach(s => s.classList.remove('flash')), 1600);
-      openOv(cur, 'msg', { text: '¡Empiezas tú!', sub: game.timer.enabled ? 'Pulsa «Pasar turno» al acabar' : '', ms: 2800 });
-      buzz([40, 40, 80]);
-      if (game.timer.enabled) { game.timer.acc = 0; game.timer.since = now(); persist(); }
-    }, 250);
+    else setTimeout(() => { $$('.seat').forEach(s => s.classList.remove('pick')); done(); }, 250);
   };
   step();
 }
@@ -1316,37 +1372,57 @@ function gameModalsClosed() {
   const host = $('#g-modals');
   if (host && !host.querySelector('.modal-wrap')) resumeFromMenu();
 }
-function openGameMenu() {
+function openGameMenu(view) {
   commitPending();
   pauseForMenu();
   const t = game.timer;
   const lastE = game.undo.length ? game.log[game.undo[game.undo.length - 1].logLen] : null;
-  const items = [
-    ['undo', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
-    ['hist', 'Historial', pl(game.log.length, 'movimiento', 'movimientos')],
-    ...(t.enabled
-      ? [['pass', 'Pasar turno', `Le toca a ${esc(game.players[t.active].name)}`], ['pause', t.since || menuPaused ? 'Pausar' : 'Reanudar', 'Cronómetro de turno']]
-      : [['timer', 'Cronómetro', 'Activar los turnos'], ['random', 'Al azar', 'Elegir un jugador']]),
-    ['dice', 'Dados', 'Dado, moneda o jugador'],
-    ['fs', 'Pantalla', 'Completa, sin barras'],
-    ['rot', 'Girar menú', 'Hacia el otro lado'],
-    ['flip', 'Invertir', 'Si se ve al revés'],
-    ['restart', 'Reiniciar', 'Mismos jugadores'],
-    ['end', 'Terminar', 'Elegir ganador', false, 'hl'],
-    ['exit', 'Salir', 'La partida se guarda'],
-    ['close', 'Cerrar', 'Volver a la mesa', false, 'dk'],
-  ];
+  const I = {
+    undo: ['undo', 'Deshacer', lastE ? logText(lastE, game.players) : 'Nada que deshacer', !game.undo.length, 'hl'],
+    hist: ['hist', 'Historial', pl(game.log.length, 'movimiento', 'movimientos')],
+    pass: ['pass', 'Pasar turno', game.prestart ? 'Aún no ha empezado' : `Le toca a ${esc(game.players[t.active].name)}`, !!game.prestart],
+    pause: ['pause', t.since || menuPaused ? 'Pausar' : 'Reanudar', 'Cronómetro de turno', !!game.prestart],
+    timer: ['timer', 'Cronómetro', 'Activar los turnos'],
+    random: ['random', 'Al azar', 'Elegir un jugador'],
+    dice: ['dice', 'Dados', 'Dado, moneda o jugador'],
+    end: ['end', 'Terminar', 'Elegir ganador', false, 'hl'],
+    fs: ['fs', 'Pantalla completa', 'Sin barras'],
+    rot: ['rot', 'Girar menú', 'Hacia el otro lado'],
+    flip: ['flip', 'Invertir', 'Si se ve al revés'],
+    restart: ['restart', 'Reiniciar', 'Mismos jugadores'],
+    exit: ['exit', 'Salir', 'La partida se guarda'],
+  };
+  const main = [I.undo, t.enabled ? I.pass : I.hist, I.dice, I.end];
+  const FOLDERS = {
+    partida: { label: 'Partida', sub: t.enabled ? 'Historial, pausa, reiniciar, salir' : 'Cronómetro, al azar, reiniciar, salir', items: t.enabled ? [I.hist, I.pause, I.restart, I.exit] : [I.timer, I.random, I.restart, I.exit] },
+    pantalla: { label: 'Pantalla', sub: 'Completa, girar, invertir', items: [I.fs, I.rot, I.flip] },
+  };
+  const subOf = f => f.sub;
+  const itemHTML = ([a, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${clipHTML(s, 22)}</small></button>`;
+  const X = `<button class="gm-x" data-a="close" aria-label="Cerrar menú">${IC.close}</button>`;
+  const render = v => {
+    const f = FOLDERS[v];
+    if (f) return `<div class="gm-head"><button class="gm-back" data-a="back" aria-label="Volver">${IC.back}</button><h2>${f.label}</h2>${X}</div>
+      <div class="gm-grid">${f.items.map(itemHTML).join('')}</div>`;
+    return `<div class="gm-head"><h2>Menú</h2>
+        <span class="gm-pills"><span class="pill">Partida ${game.prestart ? '0:00' : fmtClock(now() - game.startedAt)}</span>${t.enabled && !game.prestart ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span>${X}</div>
+      <div class="gm-grid gm-main">${main.map(itemHTML).join('')}</div>
+      <div class="gm-folders">${Object.keys(FOLDERS).map(k => `<button class="gm-folder" data-f="${k}"><span>${FOLDERS[k].label}</span><small>${subOf(FOLDERS[k])}</small><i>›</i></button>`).join('')}</div>`;
+  };
   const m = modal({
     rot: menuRot, cls: 'gmenu',
-    html: `<div class="gm-head"><h2>Menú</h2>
-      <span class="row wrap" style="gap:6px"><span class="pill">Partida ${fmtClock(now() - game.startedAt)}</span>${t.enabled ? `<span class="pill">Ronda ${t.round} · Turno ${t.turn}</span>` : ''}</span></div>
-      <div class="gm-grid">${items.map(([a, l, s, dis, cls]) => `<button class="gm-item ${cls || ''}" data-a="${a}" ${dis ? 'disabled' : ''}><span>${l}</span><small>${clipHTML(s, 22)}</small></button>`).join('')}</div>`,
+    html: render(view),
     onOpen: (w, close) => {
-      $('.gm-grid', w).onclick = e => {
-        const b = e.target.closest('[data-a]'); if (!b) return;
+      const body = $('.modal-body', w);
+      body.onclick = e => {
+        const fb = e.target.closest('[data-f]');
+        if (fb) { body.innerHTML = render(fb.dataset.f); return; }
+        const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
         const a = b.dataset.a;
+        if (a === 'back') { body.innerHTML = render(); return; }
         close();
         switch (a) {
+          case 'close': break;
           case 'undo': undo(); break;
           case 'hist': openHistory(); break;
           case 'pass': passTurn(); break;
@@ -1354,7 +1430,7 @@ function openGameMenu() {
           case 'timer': pickPlayer('¿De quién es el turno ahora?', i => enableTimer(i)); break;
           case 'dice': openDice(); break;
           case 'fs': goFullscreen().then(() => lockOrientation('landscape')); break;
-          case 'rot': menuRot = menuRot ? 0 : 180; openGameMenu(); break;
+          case 'rot': menuRot = menuRot ? 0 : 180; openGameMenu('pantalla'); break;
           case 'flip': settings.flip = !settings.flip; saveSettings(); fitGame(); toast('Pantalla invertida (solo si el sistema no gira solo)'); break;
           case 'restart': modal({ rot: menuRot, title: 'Reiniciar partida', html: '<p>Se vuelve a empezar con los mismos jugadores y asientos. La partida actual no se guardará.</p>', buttons: [{ label: 'Cancelar', cls: 'ghost' }, { label: 'Reiniciar', cls: 'danger', onClick: () => restartGame() }] }); break;
           case 'end': openEndGame(); break;
@@ -1754,6 +1830,8 @@ function scrSettings() {
       ${sw('alarmFx', 'Alarma dramática', 'Cada minuto de más: luces rojas, temblor de pantalla y, al tercer minuto, el fin del mundo')}
       <div class="switch"><div class="lbl"><b>Probar el aviso</b><small>Escucha la sirena (pulsa otra vez para pararla)</small></div><button class="btn sm" id="testSound">Probar</button></div>
       ${sw('askKiller', 'Preguntar quién te eliminó', 'Necesario para las estadísticas de némesis y verdugo')}
+      <div class="switch"><div class="lbl"><b>Modo ligero</b><small>Menos efectos y animaciones, para móviles y tablets antiguos${OLD_DEVICE ? ' (activado solo en este dispositivo)' : ''}</small></div>
+        <label class="tog"><input type="checkbox" id="optLite" ${isLite() ? 'checked' : ''}><span></span></label></div>
     </div>
     <div class="sec-title">Datos</div>
     <div class="card stack">
@@ -1779,6 +1857,7 @@ function scrSettings() {
   $('#defLife').onchange = e => { settings.startLife = +e.target.value; if (settings.lastSetup) settings.lastSetup.life = settings.startLife; saveSettings(); toast('Guardado'); };
   $('#testSound').onclick = () => { if (!settings.sound) { toast('Activa antes el sonido de aviso'); return; } if (siren) { stopSiren(); return; } playSiren(); buzz([400, 150, 400, 150, 800]); };
   $$('[data-k]').forEach(inp => { inp.onchange = () => { settings[inp.dataset.k] = inp.checked; saveSettings(); }; });
+  $('#optLite').onchange = e => { settings.lite = e.target.checked; saveSettings(); applyLite(); };
   $('#exp').onclick = () => {
     const data = { app: 'commandeath', version: APP_VERSION, exported: new Date().toISOString(), profiles, games, settings };
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -1819,6 +1898,7 @@ function scrSettings() {
    ARRANQUE
    ==================================================================== */
 bindGameInput();
+applyLite();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { if (game) { commitPending(); persist(); } }
   else if (game && !$('#game').hidden) keepAwake(true);

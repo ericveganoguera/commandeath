@@ -11,7 +11,8 @@ Contador de vidas para **Magic: The Gathering – Commander**, de 2 a 6 jugadore
 - **Muerte**: al llegar a 0 vidas, 10 venenos o 21 de daño de comandante, el juego pregunta *«¿Estás muerto?»*.
   - Si respondes que sí, el panel se pone negro con una calavera cómica, y se pregunta quién te ha eliminado.
   - Si respondes que no, sigues jugando.
-- **Botón central ☰**: deshacer el último movimiento (siempre disponible), historial, cronómetro, dados, reiniciar, terminar y salir.
+- **Inicio de partida**: se ven las vidas detrás de una capa borrosa con un botón grande, *«¿Quién empieza?»*. Al pulsarlo se sortea el primer jugador (o se anuncia el elegido) y el reloj empieza a contar cuando desaparece el aviso.
+- **Botón central ☰**: cuatro acciones principales (deshacer, pasar turno, dados y terminar) y dos carpetas: *Partida* (historial, pausa, reiniciar, salir) y *Pantalla* (pantalla completa, girar el menú, invertir). Se cierra con la ✕.
 - **Cronómetro de turnos**: marca el turno activo, cuenta rondas, avisa de los turnos largos y se puede pausar.
 - **Al terminar**: clasificación, gráfica de la vida, premios (Verdugo, General, Sanador, Tortuga…), tabla por jugador, matriz de daño de comandante e historial completo.
 - **Estadísticas por jugador** sin necesidad de apuntar mazos:
@@ -39,7 +40,7 @@ Abre la web en el móvil y luego:
 - **Android (Chrome)**: menú ⋮ → *Instalar aplicación*.
 - **iPhone (Safari)**: Compartir → *Añadir a pantalla de inicio*.
 
-Funciona también en dispositivos antiguos con **iOS 12** (por ejemplo el iPad mini 2 o el iPhone 6) y en Android con Chrome reciente. En los navegadores antiguos la app suple con JavaScript lo que les falta: tamaños relativos de los paneles, separación entre elementos y gestos táctiles.
+Funciona también en dispositivos antiguos con **iOS 12** (por ejemplo el iPad mini 2 o el iPhone 6) y en Android con Chrome reciente. En los navegadores antiguos la app suple con JavaScript lo que les falta: tamaños relativos de los paneles, separación entre elementos y gestos táctiles. Además se activa sola el **modo ligero** (menos efectos y animaciones), que también se puede activar o desactivar en Ajustes.
 
 ## Desarrollo
 

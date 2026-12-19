@@ -465,3 +465,51 @@ details.card summary{font-weight:800;cursor:pointer}
 /* Iconos centrados en botones redondos: Safari antiguo (iOS 12) no aplica bien display:grid a <button> */
 .back,.ovx{position:relative}
 .tool svg,.back svg,.ovx svg{position:absolute;top:50%;left:50%;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);display:block}
+
+/* ---------- Pantalla de inicio de partida («¿Quién empieza?») ---------- */
+.gate{position:absolute;top:0;right:0;bottom:0;left:0;z-index:30;display:flex;align-items:center;justify-content:center;
+  background:rgba(22,16,14,.42);-webkit-backdrop-filter:blur(8px) saturate(.9);backdrop-filter:blur(8px) saturate(.9);transition:opacity .25s ease}
+.gate.out{opacity:0;pointer-events:none}
+.gate-card{display:flex;flex-direction:column;align-items:center}
+.gate-go{position:relative;display:block;width:min(52vmin,360px);height:min(52vmin,360px);border-radius:50%;padding:0;
+  background:var(--lime);color:var(--ink);border:5px solid var(--ink);box-shadow:8px 8px 0 var(--ink);animation:gatebeat 1.6s ease-in-out infinite}
+.gate-go:active{transform:translate(4px,4px);box-shadow:3px 3px 0 var(--ink)}
+.gate-in{position:absolute;top:50%;left:50%;width:84%;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);text-align:center}
+.gate-in b{display:block;font-family:var(--disp);font-weight:400;font-size:min(7vmin,40px);line-height:1.02}
+.gate-in small{display:block;margin-top:.7em;font-weight:800;font-size:min(3.2vmin,17px);opacity:.75}
+.gate-exit{margin-top:22px;background:transparent;border:2px solid var(--bone);color:var(--bone);border-radius:99px;padding:8px 18px;font-weight:700;font-size:15px}
+@keyframes gatebeat{50%{-webkit-transform:scale(1.035);transform:scale(1.035)}}
+.nogap .gate-card > * + *{margin-top:0}
+
+/* ---------- Menú de partida: 4 principales, carpetas y cruz ---------- */
+.gmenu .gm-head{position:relative;padding-right:56px;min-height:44px}
+.gm-x,.gm-back{position:relative;width:44px;height:44px;border-radius:50%;border:var(--st) solid var(--ink);background:var(--bone);color:var(--ink);padding:0;flex:none;box-shadow:2px 2px 0 var(--ink)}
+.gm-x{position:absolute;top:0;right:0}
+.gm-x svg,.gm-back svg{position:absolute;top:50%;left:50%;width:20px;height:20px;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%)}
+.gm-head .gm-back + h2{margin-left:4px}
+.gm-pills{display:flex;flex-wrap:wrap;gap:6px}
+.gm-main .gm-item{min-height:104px}
+.gm-main .gm-item span{font-size:20px;white-space:normal;line-height:1.05;overflow:visible}
+.gm-folders{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.gm-folder{position:relative;display:block;text-align:left;padding:12px 40px 12px 16px;background:var(--ink);color:var(--bone);border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.gm-folder span{display:block;font-family:var(--disp);font-size:18px;line-height:1.1}
+.gm-folder small{display:block;font-size:12.5px;font-weight:600;color:var(--fade);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-folder i{position:absolute;right:14px;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%);font-style:normal;font-family:var(--disp);font-size:26px;color:var(--lime)}
+.gm-folder:active{transform:translate(2px,2px)}
+@media (max-width:560px){.gm-main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nogap .gm-pills > *{margin:0 6px 6px 0}
+.nogap .gm-head .gm-back + h2{margin-left:12px}
+
+/* ---------- Modo ligero (automático en dispositivos antiguos) ---------- */
+html.lite body::before{display:none}
+html.lite *,html.lite *::before,html.lite *::after{-webkit-transition:none!important;transition:none!important}
+html.lite .modal-wrap,html.lite .ov.open,html.lite .toast{animation:none}
+html.lite .gate{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(22,16,14,.78)}
+html.lite .gate-go{animation:none}
+html.lite .dead .skull,html.lite .seat.active.over .pan::after{animation:none}
+html.lite .hero .skullwrap,html.lite .hero .crownmini,html.lite .badges svg,html.lite .winner .crown{filter:none}
+html.lite #game[data-alarm="3"] .board,html.lite #game[data-alarm="4"] .board{animation:none}
+html.lite .alarm .beam,html.lite .alarm .strobe{display:none}
+html.lite .alarm .vign{animation:none;opacity:1}
+.gmenu .gm-head{justify-content:flex-start}
+.gmenu .gm-pills{margin-left:auto}
